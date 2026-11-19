@@ -261,15 +261,22 @@
 i.is-free { background: var(--vx-panel-3); }
 i.is-busy { background: var(--warn); }
 i.is-served { background: var(--ok); }
-.tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
-.table-island { display: grid; align-content: center; justify-items: center; gap: 2px; aspect-ratio: 1.15; border-radius: 18px; border: 1px solid var(--vx-line); background: var(--vx-panel); color: var(--vx-text); font: inherit; cursor: pointer; transition: transform 120ms, border-color 120ms; }
-.table-island strong { font-family: var(--display); font-size: 1.6rem; }
-.table-island span { font-weight: 700; }
-.table-island small { color: var(--vx-muted); font-size: 11px; }
-.table-island.is-busy { border-color: color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--vx-panel)); }
-.table-island.is-served { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 9%, var(--vx-panel)); }
-.table-island.is-selected { box-shadow: 0 0 0 2px var(--accent); }
-.table-island:hover { transform: translateY(-2px); }
+.tables-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.table-island { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; aspect-ratio: 1.15; border-radius: 20px; border: 2px solid var(--vx-line); background: var(--vx-panel); color: var(--vx-text); font: inherit; cursor: pointer; transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease; overflow: hidden; }
+.table-island .table-neon { width: 64px; height: 46px; margin-bottom: 2px; opacity: 0.75; }
+.table-island .tn-seat { fill: var(--vx-panel-3); transition: fill 140ms; }
+.table-island .tn-top { fill: var(--vx-panel-2); stroke: var(--vx-line-2); stroke-width: 4; }
+.table-island strong { font-family: var(--display); font-size: 1.45rem; letter-spacing: -0.02em; }
+.table-island span { font-weight: 700; font-size: 0.9rem; }
+.table-island small { color: var(--vx-muted); font-size: 11px; font-weight: 500; }
+.table-island.is-free { border-color: var(--vx-line); }
+.table-island.is-free .tn-top { fill: var(--vx-panel); }
+.table-island.is-busy { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--vx-panel)); box-shadow: 0 4px 16px color-mix(in srgb, var(--warn) 20%, transparent); }
+.table-island.is-busy .tn-seat, .table-island.is-busy .tn-top { fill: color-mix(in srgb, var(--warn) 15%, var(--vx-panel-2)); }
+.table-island.is-served { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--vx-panel)); box-shadow: 0 4px 16px color-mix(in srgb, var(--ok) 20%, transparent); }
+.table-island.is-served .tn-seat, .table-island.is-served .tn-top { fill: color-mix(in srgb, var(--ok) 15%, var(--vx-panel-2)); }
+.table-island.is-selected { box-shadow: 0 0 0 3px var(--accent), 0 6px 20px color-mix(in srgb, var(--accent) 30%, transparent); transform: translateY(-3px); }
+.table-island:hover { transform: translateY(-3px); border-color: var(--accent); }
 .table-panel { position: sticky; top: 76px; display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: var(--vx-panel); border: 1px solid var(--vx-line); }
 .table-panel header h3 { margin: 0; font-family: var(--display); font-size: 1.3rem; }
 .table-panel header small { color: var(--vx-muted); }
