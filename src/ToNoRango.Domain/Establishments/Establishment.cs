@@ -131,6 +131,29 @@ public sealed class Establishment : AggregateRoot
     /// </summary>
     public string? ManagerPinHash { get; private set; }
 
+    /// <summary>The store CNPJ (14 digits). ZEST uses it to deliver the dev AI hired for this company.</summary>
+    public string? Cnpj { get; private set; }
+
+    public void SetCnpj(string? cnpj, DateTimeOffset now)
+    {
+        var digits = new string((cnpj ?? string.Empty).Where(char.IsDigit).ToArray());
+
+        if (digits.Length == 0)
+        {
+            Cnpj = null;
+        }
+        else if (ToNoRango.Domain.Common.DocumentValidator.IsValidCnpj(digits))
+        {
+            Cnpj = digits;
+        }
+        else
+        {
+            throw new ArgumentException("CNPJ inválido.", nameof(cnpj));
+        }
+
+        UpdatedAt = now;
+    }
+
     public void SetManagerPin(string? pinHash, DateTimeOffset now)
     {
         ManagerPinHash = string.IsNullOrWhiteSpace(pinHash) ? null : pinHash;

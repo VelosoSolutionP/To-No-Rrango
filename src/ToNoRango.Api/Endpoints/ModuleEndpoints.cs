@@ -165,6 +165,24 @@ internal static class ModuleEndpoints
             .AllowAnonymous()
             .RequireRateLimiting("zest");
 
+        // ZEST pushes a hired dev AI here; the shared service key (Zest:HotelKey) goes as Bearer.
+        app.MapPost("/api/zest/dev-instances", async (DevInstanceRequest request, HttpContext http, IConfiguration configuration, ZestHotelService service, CancellationToken ct) =>
+        {
+            var expected = configuration["Zest:HotelKey"];
+            var given = http.Request.Headers.Authorization.ToString().Replace("Bearer ", string.Empty, StringComparison.OrdinalIgnoreCase).Trim();
+
+            if (string.IsNullOrWhiteSpace(expected)
+                || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(given), System.Text.Encoding.UTF8.GetBytes(expected)))
+            {
+                return Results.Unauthorized();
+            }
+
+            return (await service.ReceiveDevInstanceAsync(request, ct)).ToHttpResult();
+        })
+            .WithTags("ZEST")
+            .AllowAnonymous()
+            .RequireRateLimiting("zest");
+
         app.MapGet("/api/zest/{establishmentId:guid}/config", async (Guid establishmentId, HttpContext http, ZestConnectorService service, CancellationToken ct) =>
             (await service.ConfigAsync(establishmentId, http.Request.Headers["X-Zest-Key"].ToString(), ct)).ToHttpResult())
             .WithTags("ZEST")
@@ -531,6 +549,9 @@ internal static class ModuleEndpoints
             (await service.GetAsync(establishmentId, ct)).ToHttpResult());
         group.MapPut($"{Establishment}/zest/hotel", async (Guid establishmentId, HotelSelectRequest request, ZestHotelService service, CancellationToken ct) =>
             (await service.SelectAsync(establishmentId, request.BotId, ct)).ToHttpResult());
+
+        group.MapPut($"{Establishment}/zest/cnpj", async (Guid establishmentId, StoreCnpjRequest request, ZestHotelService service, CancellationToken ct) =>
+            (await service.SetCnpjAsync(establishmentId, request.Cnpj, ct)).ToHttpResult());
 
         group.MapGet($"{Establishment}/zest/gaps", async (Guid establishmentId, ZestService service, CancellationToken ct) =>
             (await service.ListGapsAsync(establishmentId, ct)).ToHttpResult());

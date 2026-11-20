@@ -33,7 +33,7 @@ interface Knowledge {
 }
 
 interface HotelBot { id: string; name: string; specialty: string; isDev: boolean }
-interface HotelChoice { configured: boolean; error: string | null; selectedId: string | null; selectedName: string | null; bots: HotelBot[] }
+interface HotelChoice { configured: boolean; error: string | null; selectedId: string | null; selectedName: string | null; bots: HotelBot[]; storeCnpj: string | null }
 
 /** Picks which AI of the ZEST Hotel answers for this store (approved AIs only; dev AIs first). */
 function HotelPicker({ http, establishmentId }: { http: AdminHttp; establishmentId: string }) {
@@ -48,6 +48,19 @@ function HotelPicker({ http, establishmentId }: { http: AdminHttp; establishment
       <ErrorMessage message={choice.error ?? action.error ?? data?.error ?? null} />
       {data?.selectedId ? <p>Atual: <strong>{data.selectedName ?? data.selectedId}</strong></p> : <p className="muted">Nenhuma IA escolhida.</p>}
       {data?.bots.length === 0 && data.configured && !data.error ? <Empty>Nenhuma IA homologada no Hotel.</Empty> : null}
+      <form
+        className="field"
+        key={data?.storeCnpj ?? "sem-cnpj"}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = new FormData(event.currentTarget).get("cnpj");
+          void action.run(() => http.put(`/establishments/${establishmentId}/zest/cnpj`, { cnpj: typeof value === "string" ? value : "" }));
+        }}
+      >
+        <span>CNPJ da loja (o Hotel entrega a IA contratada para este CNPJ)</span>
+        <input defaultValue={data?.storeCnpj ?? ""} inputMode="numeric" maxLength={18} name="cnpj" placeholder="00.000.000/0000-00" />
+        <button className="secondary-button" disabled={action.busy} type="submit">Salvar CNPJ</button>
+      </form>
       <label className="field">
         <span>IA</span>
         <select
