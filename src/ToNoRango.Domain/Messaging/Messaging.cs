@@ -59,6 +59,13 @@ public sealed class WhatsAppSettings : AggregateRoot
         UpdatedAt = now;
     }
 
+    public void SetHotelBot(string? id, string? name, DateTimeOffset now)
+    {
+        HotelBotId = string.IsNullOrWhiteSpace(id) ? null : Ensure.MaxLength(id.Trim(), 120, nameof(HotelBotId));
+        HotelBotName = HotelBotId is null || string.IsNullOrWhiteSpace(name) ? null : Ensure.MaxLength(name.Trim(), 120, nameof(HotelBotName));
+        UpdatedAt = now;
+    }
+
     public void Disable(DateTimeOffset now)
     {
         IsEnabled = false;

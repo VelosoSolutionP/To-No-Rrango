@@ -64,6 +64,13 @@ public static class DependencyInjection
             configuration["MercadoPago:PublicKey"],
             configuration["MercadoPago:WebhookSecret"]));
 
+        services.AddHttpClient<ToNoRango.Application.Zest.IHotelCatalog, Integrations.ZestHotelCatalog>(client =>
+        {
+            var url = configuration["Zest:HotelUrl"];
+            client.BaseAddress = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null;
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+
         services.AddHttpClient<ToNoRango.Application.Media.IPhotoSearch, PixabayPhotoSearch>(client =>
         {
             client.BaseAddress = new Uri("https://pixabay.com/");

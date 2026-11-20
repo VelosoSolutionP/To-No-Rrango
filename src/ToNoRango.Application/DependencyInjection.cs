@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<ToNoRango.Application.Fiscal.AccountantPackageService>();
         services.AddScoped<ToNoRango.Application.Fiscal.FiscalReviewService>();
         services.AddScoped<ToNoRango.Application.Zest.ZestConnectorService>();
+        services.AddScoped<ToNoRango.Application.Zest.ZestHotelService>();
         services.AddScoped<ToNoRango.Application.Feedback.RatingService>();
         services.AddScoped<NfeImportService>();
         services.AddScoped<FiscalService>();

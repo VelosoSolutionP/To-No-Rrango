@@ -32,6 +32,39 @@ interface Knowledge {
   isActive: boolean;
 }
 
+interface HotelBot { id: string; name: string; specialty: string; isDev: boolean }
+interface HotelChoice { configured: boolean; error: string | null; selectedId: string | null; selectedName: string | null; bots: HotelBot[] }
+
+/** Picks which AI of the ZEST Hotel answers for this store (approved AIs only; dev AIs first). */
+function HotelPicker({ http, establishmentId }: { http: AdminHttp; establishmentId: string }) {
+  const choice = useLoad(() => http.get<HotelChoice>(`/establishments/${establishmentId}/zest/hotel`), [establishmentId]);
+  const action = useAction(choice.reload);
+  const data = choice.data;
+
+  return (
+    <article className="card zest-teach">
+      <h3>IA do Hotel</h3>
+      <p className="muted">Escolha qual IA aprovada no Hotel do ZEST atende esta loja.</p>
+      <ErrorMessage message={choice.error ?? action.error ?? data?.error ?? null} />
+      {data?.selectedId ? <p>Atual: <strong>{data.selectedName ?? data.selectedId}</strong></p> : <p className="muted">Nenhuma IA escolhida.</p>}
+      {data?.bots.length === 0 && data.configured && !data.error ? <Empty>Nenhuma IA homologada no Hotel.</Empty> : null}
+      <label className="field">
+        <span>IA</span>
+        <select
+          disabled={action.busy || !data?.configured}
+          onChange={(event) => void action.run(() => http.put(`/establishments/${establishmentId}/zest/hotel`, { botId: event.target.value }))}
+          value={data?.selectedId ?? ""}
+        >
+          <option value="">Nenhuma</option>
+          {data?.bots.map((bot) => (
+            <option key={bot.id} value={bot.id}>{bot.isDev ? "[DEV] " : ""}{bot.name}{bot.specialty ? ` — ${bot.specialty}` : ""}</option>
+          ))}
+        </select>
+      </label>
+    </article>
+  );
+}
+
 /**
  * What the store's ZEST could not answer, and what the store taught it. The AI itself runs in
  * ZEST; here the store only fills the gaps with its own answers, so nothing is made up.
@@ -94,6 +127,7 @@ export function ZestIa({ http, establishmentId }: { http: AdminHttp; establishme
 
       <h3>WhatsApp da loja</h3>
       <ConnectCard establishmentId={establishmentId} http={http} />
+      <HotelPicker establishmentId={establishmentId} http={http} />
       <Automation establishmentId={establishmentId} http={http} />
       <Inbox establishmentId={establishmentId} http={http} />
 

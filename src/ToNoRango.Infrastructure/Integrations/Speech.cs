@@ -81,6 +81,15 @@ public sealed partial class PiperTextToSpeech(IConfiguration configuration, ILog
     private readonly string? _model = configuration["Voice:Model"];
     private readonly string _ffmpeg = configuration["Voice:Ffmpeg"] ?? "ffmpeg";
 
+    // Tuning (Voice:LengthScale, NoiseScale, NoiseW): a touch slower and more expressive than piper's default.
+    private readonly string[] _tuning =
+    [
+        "--length_scale", configuration["Voice:LengthScale"] ?? "1.06",
+        "--noise_scale", configuration["Voice:NoiseScale"] ?? "0.62",
+        "--noise_w", configuration["Voice:NoiseW"] ?? "0.78",
+        "--sentence_silence", configuration["Voice:SentenceSilence"] ?? "0.25",
+    ];
+
     public bool IsConfigured => File.Exists(_piper) && File.Exists(_model);
 
     public async Task<string?> SpeakAsync(string text, CancellationToken cancellationToken)
@@ -102,8 +111,8 @@ public sealed partial class PiperTextToSpeech(IConfiguration configuration, ILog
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
-            if (!await RunAsync(_piper!, ["--model", _model!, "--output_file", wav], spoken, timeout.Token)
-                || !await RunAsync(_ffmpeg, ["-y", "-loglevel", "error", "-i", wav, "-c:a", "libopus", "-b:a", "32k", "-ac", "1", ogg], null, timeout.Token)
+            if (!await RunAsync(_piper!, ["--model", _model!, .._tuning, "--output_file", wav], spoken, timeout.Token)
+                || !await RunAsync(_ffmpeg, ["-y", "-loglevel", "error", "-i", wav, "-af", "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=9", "-ar", "48000", "-c:a", "libopus", "-b:a", "48k", "-application", "voip", "-ac", "1", ogg], null, timeout.Token)
                 || !File.Exists(ogg))
             {
                 return null;

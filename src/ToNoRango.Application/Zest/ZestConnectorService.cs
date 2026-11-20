@@ -13,6 +13,9 @@ namespace ToNoRango.Application.Zest;
 public sealed record ZestConnectionDto(bool IsConnected, string? KeyHint, DateTimeOffset? CreatedAt, DateTimeOffset? LastUsedAt, int MessagesRelayed, string? Endpoint);
 
 /// <summary>The key is returned only here, once.</summary>
+/// <summary>What ZEST reads before answering: which Hotel AI the store chose.</summary>
+public sealed record ZestStoreConfigDto(string StoreName, string? HotelBotId, string? HotelBotName);
+
 public sealed record ZestConnectionKeyDto(string Key, ZestConnectionDto Connection);
 
 /// <summary>
@@ -21,6 +24,7 @@ public sealed record ZestConnectionKeyDto(string Key, ZestConnectionDto Connecti
 /// </summary>
 public sealed class ZestConnectorService(
     IRepository<ZestConnection> connections,
+    IRepository<ToNoRango.Domain.Messaging.WhatsAppSettings> whatsAppSettings,
     IEstablishmentRepository establishments,
     WhatsAppService whatsApp,
     IModuleAccess modules,
@@ -71,6 +75,28 @@ public sealed class ZestConnectorService(
         }
 
         return true;
+    }
+
+    public async Task<Result<ZestStoreConfigDto>> ConfigAsync(Guid establishmentId, string? key, CancellationToken cancellationToken)
+    {
+        var connection = await connections.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId, cancellationToken);
+
+        if (connection is null
+            || string.IsNullOrWhiteSpace(key)
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(connection.KeyHash), Encoding.ASCII.GetBytes(Hash(key.Trim()))))
+        {
+            return Result<ZestStoreConfigDto>.Failure(Error.Unauthorized("zest.key", "Chave do conector inválida."));
+        }
+
+        var establishment = await establishments.GetByIdAsync(establishmentId, cancellationToken);
+
+        if (establishment is null)
+        {
+            return Result<ZestStoreConfigDto>.Failure(CommonErrors.EstablishmentNotFound);
+        }
+
+        var settings = await whatsAppSettings.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId, cancellationToken);
+        return new ZestStoreConfigDto(establishment.Name, settings?.HotelBotId, settings?.HotelBotName);
     }
 
     /// <summary>Checks the key in constant time and relays the message through the same flow as WhatsApp.</summary>

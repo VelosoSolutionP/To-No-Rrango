@@ -165,6 +165,12 @@ internal static class ModuleEndpoints
             .AllowAnonymous()
             .RequireRateLimiting("zest");
 
+        app.MapGet("/api/zest/{establishmentId:guid}/config", async (Guid establishmentId, HttpContext http, ZestConnectorService service, CancellationToken ct) =>
+            (await service.ConfigAsync(establishmentId, http.Request.Headers["X-Zest-Key"].ToString(), ct)).ToHttpResult())
+            .WithTags("ZEST")
+            .AllowAnonymous()
+            .RequireRateLimiting("zest");
+
         webhooks.MapPost("/mercadopago/{establishmentId:guid}", async (Guid establishmentId, HttpContext http, PaymentService service, CancellationToken ct) =>
         {
             var type = http.Request.Query["type"].ToString();
@@ -520,6 +526,11 @@ internal static class ModuleEndpoints
             (await service.CreateKeyAsync(establishmentId, ct)).ToHttpResult());
         group.MapDelete($"{Establishment}/zest/connector", async (Guid establishmentId, ZestConnectorService service, CancellationToken ct) =>
             (await service.DisconnectAsync(establishmentId, ct)).ToHttpResult());
+
+        group.MapGet($"{Establishment}/zest/hotel", async (Guid establishmentId, ZestHotelService service, CancellationToken ct) =>
+            (await service.GetAsync(establishmentId, ct)).ToHttpResult());
+        group.MapPut($"{Establishment}/zest/hotel", async (Guid establishmentId, HotelSelectRequest request, ZestHotelService service, CancellationToken ct) =>
+            (await service.SelectAsync(establishmentId, request.BotId, ct)).ToHttpResult());
 
         group.MapGet($"{Establishment}/zest/gaps", async (Guid establishmentId, ZestService service, CancellationToken ct) =>
             (await service.ListGapsAsync(establishmentId, ct)).ToHttpResult());
