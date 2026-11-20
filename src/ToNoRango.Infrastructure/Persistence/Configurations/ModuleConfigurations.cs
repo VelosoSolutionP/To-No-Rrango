@@ -233,8 +233,8 @@ public sealed class WhatsAppSettingsConfiguration : IEntityTypeConfiguration<Wha
         builder.Property(settings => settings.InstanceName).HasMaxLength(80);
         builder.Property(settings => settings.EncryptedApiKey).HasMaxLength(1000);
         builder.Property(settings => settings.EncryptedWebhookToken).HasMaxLength(1000).IsRequired();
-        builder.Property(settings => settings.HotelBotId).HasMaxLength(120);
-        builder.Property(settings => settings.HotelBotName).HasMaxLength(120);
+        builder.Property(settings => settings.HotelBotId).HasMaxLength(300);
+        builder.Property(settings => settings.HotelBotName).HasMaxLength(200);
         builder.Property(settings => settings.HotelBotPrompt).HasColumnType("text");
         builder.Ignore(settings => settings.IsReady);
         builder.HasIndex(settings => settings.EstablishmentId).IsUnique();
