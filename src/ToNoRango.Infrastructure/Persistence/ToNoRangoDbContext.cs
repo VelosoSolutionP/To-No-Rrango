@@ -122,6 +122,7 @@ public sealed class ToNoRangoDbContext : DbContext
         ApplyTenantFilter<ReceivedNote>(modelBuilder);
         ApplyTenantFilter<ZestConnection>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Media.MediaFile>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Radar.RadarPurchase>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

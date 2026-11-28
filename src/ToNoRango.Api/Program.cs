@@ -168,6 +168,7 @@ if (!fiscalOnly)
     app.MapPlatformEndpoints();
     app.MapModuleEndpoints();
     app.MapOperationEndpoints();
+    app.MapRadarEndpoints();
     app.MapWebhookEndpoints();
 }
 

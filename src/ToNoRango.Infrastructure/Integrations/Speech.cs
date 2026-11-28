@@ -17,6 +17,9 @@ public sealed partial class WhisperSpeechToText(HttpClient http, IConfiguration 
     private const int MaxBytes = 8 * 1024 * 1024;
     private readonly string? _url = configuration["Transcription:Url"]?.TrimEnd('/');
 
+    private readonly string _prompt = configuration["Transcription:Prompt"]
+        ?? "Pedido de delivery: açaí, hambúrguer, pizza, lanche, refrigerante, suco, batata frita, mililitros, Pix, dinheiro, cartão, entrega, retirada, cardápio, atendente.";
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_url);
 
     public async Task<string?> TranscribeAsync(byte[] audio, string mime, CancellationToken cancellationToken)
@@ -34,6 +37,8 @@ public sealed partial class WhisperSpeechToText(HttpClient http, IConfiguration 
             form.Add(file, "file", "audio.ogg");
             form.Add(new StringContent("json"), "response_format");
             form.Add(new StringContent("pt"), "language");
+            // Vocabulary hint: without it a short "açaí" becomes "saída". Transcription:Prompt overrides it.
+            form.Add(new StringContent(_prompt), "prompt");
 
             using var response = await http.PostAsync($"{_url}/inference", form, cancellationToken);
 

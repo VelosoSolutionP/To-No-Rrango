@@ -39,6 +39,8 @@ import { Inventory } from "./modules/Inventory";
 import { Fiscal } from "./modules/Fiscal";
 import type { ManualDraft } from "./modules/FiscalExtras";
 import { Kitchen } from "./modules/Kitchen";
+import { Radar } from "./modules/Radar";
+import { Compras } from "./modules/Compras";
 import { Overview } from "./modules/Overview";
 import { Pdv } from "./modules/Pdv";
 import { ZestIa } from "./modules/ZestIa";
@@ -48,7 +50,7 @@ import { Products } from "./modules/Products";
 import { Icon } from "./Icon";
 import { Settings } from "./modules/Settings";
 
-type Tab = "overview" | "orders" | "kitchen" | "tables" | "pdv" | "distribution" | "products" | "menu" | "customers" | "suppliers" | "inventory" | "finance" | "fiscal" | "reports" | "zest" | "integrations" | "settings";
+type Tab = "overview" | "orders" | "kitchen" | "tables" | "pdv" | "distribution" | "products" | "menu" | "customers" | "suppliers" | "inventory" | "finance" | "fiscal" | "reports" | "zest" | "radar" | "compras" | "integrations" | "settings";
 
 const roleName: Record<UserRole, string> = { Owner: "Dono", Manager: "Gerente", Attendant: "Atendente", Kitchen: "Cozinha" };
 
@@ -71,6 +73,8 @@ const tabs: Array<{ id: Tab; group: string; label: string; roles: UserRole[]; mo
   { id: "fiscal", group: "Gestão", label: "Fiscal", roles: management, modules: ["fiscal", "fiscal_nfce"] },
   { id: "reports", group: "Gestão", label: "Relatórios", roles: management, modules: ["pedidos"], locked: true },
   { id: "zest", group: "Inteligência", label: "ZEST IA", roles: management, modules: ["ia"] },
+  { id: "compras", group: "Radar", label: "Compras", roles: management },
+  { id: "radar", group: "Radar", label: "Radar de Ofertas", roles: management },
   { id: "integrations", group: "Ajustes", label: "Integrações", roles: management },
   { id: "settings", group: "Ajustes", label: "Configurações", roles: management },
 ];
@@ -79,17 +83,18 @@ const tabs: Array<{ id: Tab; group: string; label: string; roles: UserRole[]; mo
  * Produtos do ecossistema dentro do painel (Escopo Mestre, seção 6 e 7): a operação do restaurante,
  * a Central Fiscal e a ZEST ficam separadas. Cada uma mostra só o seu menu.
  */
-type Product = "operacao" | "fiscal" | "zest";
-const productOf = (tab: Tab): Product => (tab === "fiscal" ? "fiscal" : tab === "zest" ? "zest" : "operacao");
+type Product = "operacao" | "fiscal" | "zest" | "radar";
+const productOf = (tab: Tab): Product => (tab === "fiscal" ? "fiscal" : tab === "zest" ? "zest" : tab === "radar" || tab === "compras" ? "radar" : "operacao");
 const products: Array<{ id: Product; label: string; icon: string }> = [
   { id: "operacao", label: "Operação", icon: "establishment" },
   { id: "fiscal", label: "Fiscal", icon: "fiscal" },
   { id: "zest", label: "ZEST", icon: "zest" },
+  { id: "radar", label: "Radar", icon: "reports" },
 ];
 const tabIcons: Record<Tab, string> = {
   overview: "overview", orders: "orders", kitchen: "kitchen", tables: "table", pdv: "pos", distribution: "truck",
   products: "box", menu: "menu", customers: "customers", suppliers: "parties",
-  inventory: "inventory", finance: "finance", fiscal: "fiscal", reports: "reports", zest: "zest", integrations: "plug", settings: "settings",
+  inventory: "inventory", finance: "finance", fiscal: "fiscal", reports: "reports", zest: "zest", radar: "reports", compras: "finance", integrations: "plug", settings: "settings",
 };
 
 function messageOf(error: unknown): string {
@@ -119,6 +124,8 @@ export function AdminClient() {
   const [mutationBusy, setMutationBusy] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  /* O Radar é da plataforma: só aparece para quem o servidor diz que opera. */
+  const [radarAllowed, setRadarAllowed] = useState(false);
 
   const selectedEstablishment = useMemo(
     () => establishments.find((establishment) => establishment.id === selectedId) ?? null,
@@ -132,12 +139,21 @@ export function AdminClient() {
       session
         ? tabs.filter(
             (item) =>
+              (item.id !== "radar" || radarAllowed) &&
               item.roles.includes(session.role) &&
               (!item.modules || item.modules.some((module) => session.modules.includes(module))),
           )
         : [],
-    [session],
+    [session, radarAllowed],
   );
+
+  useEffect(() => {
+    setRadarAllowed(false);
+
+    if (http) {
+      http.get<{ allowed: boolean }>("/radar/access").then((result) => setRadarAllowed(result.allowed)).catch(() => setRadarAllowed(false));
+    }
+  }, [http]);
 
   const loadWorkspace = useCallback(async (activeSession: AdminSession, preferredId?: string) => {
     setDataLoading(true);
@@ -635,6 +651,8 @@ export function AdminClient() {
                 <p className="muted">Os relatórios estão sendo redefinidos. Enquanto isso, os números do dia estão na Visão geral, no Financeiro e no Estoque.</p>
               </section>
             ) : null}
+            {tab === "radar" && http ? <Radar http={http} /> : null}
+            {tab === "compras" && hasEstablishment && http ? <Compras establishmentId={selectedId} http={http} /> : null}
             {tab === "zest" && hasEstablishment && http ? <ZestIa establishmentId={selectedId} http={http} /> : null}
 
             {tab === "menu" && hasEstablishment ? (

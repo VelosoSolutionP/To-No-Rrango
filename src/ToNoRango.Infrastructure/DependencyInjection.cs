@@ -109,9 +109,25 @@ public static class DependencyInjection
         // The fiscal container (App:Role = fiscal) runs only the fiscal webhooks; store work stays in the main API.
         var fiscalOnly = string.Equals(configuration["App:Role"], "fiscal", StringComparison.OrdinalIgnoreCase);
 
+        var radar = configuration.GetSection(Radar.RadarOptions.SectionName).Get<Radar.RadarOptions>() ?? new Radar.RadarOptions();
+        services.AddSingleton(radar);
+        services.AddScoped<Radar.RadarService>();
+        services.AddScoped<Radar.RadarShopService>();
+        services.AddHttpClient("radar", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; ToNoRangoRadar/1.0)");
+        });
+
         if (!fiscalOnly)
         {
             services.AddHostedService<OutboxWorker>();
+
+            if (radar.Enabled)
+            {
+                services.AddHostedService<Radar.RadarCollectorWorker>();
+                services.AddHostedService<Radar.RadarDispatchWorker>();
+            }
         }
 
         var gtin = configuration.GetSection(Integrations.GtinOptions.SectionName).Get<Integrations.GtinOptions>() ?? new Integrations.GtinOptions();

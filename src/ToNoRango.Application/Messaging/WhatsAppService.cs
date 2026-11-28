@@ -676,6 +676,8 @@ public sealed class WhatsAppService(
 
     private ConversationMessage AddReply(Conversation conversation, MessageAuthor author, string text, DateTimeOffset now, string? imageBase64 = null)
     {
+        var spokenText = text;
+
         if (_replyPrefix is not null && author == MessageAuthor.Zest)
         {
             text = _replyPrefix + text;
@@ -698,7 +700,7 @@ public sealed class WhatsAppService(
         // Whoever spoke gets an answer they can listen to; the text stays for links, codes and totals.
         if (_replyVoice && author == MessageAuthor.Zest && voice.IsConfigured)
         {
-            _toSpeak.Add(text);
+            _toSpeak.Add(spokenText);
         }
 
         return message;
