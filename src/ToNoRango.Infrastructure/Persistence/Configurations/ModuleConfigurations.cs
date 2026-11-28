@@ -204,6 +204,10 @@ public sealed class DeliveryZoneConfiguration : IEntityTypeConfiguration<Deliver
         builder.Property(zone => zone.Id).ValueGeneratedNever();
         builder.Property(zone => zone.District).HasMaxLength(80).IsRequired();
         builder.Property(zone => zone.DistrictKey).HasMaxLength(80).IsRequired();
+        builder.Property(zone => zone.PostalCode).HasMaxLength(8);
+        builder.Property(zone => zone.Street).HasMaxLength(120);
+        builder.Property(zone => zone.City).HasMaxLength(80);
+        builder.Property(zone => zone.State).HasMaxLength(2);
         builder.HasIndex(zone => new { zone.EstablishmentId, zone.DistrictKey }).IsUnique();
         builder.HasIndex(zone => zone.TenantId);
     }

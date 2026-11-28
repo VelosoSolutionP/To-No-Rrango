@@ -10,7 +10,7 @@ public sealed record ZestKnowledge(string Topic, string Answer, string Keywords)
 
 public sealed record ZestZone(string District, long FeeInCents);
 
-public sealed record ZestOrder(string Code, string StatusLabel, string TrackingUrl);
+public sealed record ZestOrder(string Code, string StatusLabel, string TrackingUrl, string? PaymentNote = null);
 
 public sealed record ZestContext(
     string EstablishmentName,
@@ -63,6 +63,10 @@ public static class ZestBrain
     public static bool IsHandoff(string message) =>
         HasAny(Normalize(message), "atendente", "humano", "falar com alguem", "falar com uma pessoa");
 
+    /// <summary>Follow-up of an order that already exists (status, delivery, payment): answered with real data, never by a free-text agent.</summary>
+    public static bool IsOrderQuery(string message) =>
+        HasAny(Normalize(message), "meu pedido", "status", "cade", "ja saiu", "acompanhar", "rastrear", "paguei", "ja paguei", "comprovante");
+
     public static ZestReply Answer(ZestContext context, string message)
     {
         var text = Normalize(message);
@@ -72,10 +76,10 @@ public static class ZestBrain
             return new ZestReply(ZestIntent.Handoff, "Certo! Vou chamar alguém da equipe para continuar com você.");
         }
 
-        if (HasAny(text, "meu pedido", "status", "cade", "ja saiu", "acompanhar", "rastrear"))
+        if (IsOrderQuery(message))
         {
             return new ZestReply(ZestIntent.OrderStatus, context.LastOrder is { } order
-                ? $"Seu pedido {order.Code} está {order.StatusLabel}. Acompanhe: {order.TrackingUrl}"
+                ? $"Seu pedido {order.Code} está {order.StatusLabel}.{(order.PaymentNote is null ? string.Empty : "\n" + order.PaymentNote)}\nAcompanhe: {order.TrackingUrl}"
                 : $"Não encontrei pedidos recentes neste número. Para pedir, acesse {context.MenuUrl}");
         }
 

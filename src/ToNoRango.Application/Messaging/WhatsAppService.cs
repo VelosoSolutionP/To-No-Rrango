@@ -570,7 +570,7 @@ public sealed class WhatsAppService(
 
         // ZEST relays with a Hotel agent chosen: the agent answers everything that is not a sale.
         // This service only sells; answering here too is what made two attendants reply.
-        if (_collected is not null && !string.IsNullOrWhiteSpace(settings?.HotelBotId) && !ZestBrain.IsHandoff(text))
+        if (_collected is not null && !string.IsNullOrWhiteSpace(settings?.HotelBotId) && !ZestBrain.IsHandoff(text) && !ZestBrain.IsOrderQuery(text))
         {
             return;
         }

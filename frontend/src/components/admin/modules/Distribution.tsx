@@ -3,6 +3,7 @@
 import { confirmDialog } from "../Dialog";
 import { type FormEvent, useMemo, useState } from "react";
 import { formatBRL, type AdminHttp } from "@/lib/admin-api";
+import { api } from "@/lib/api";
 import type { AdminOrder } from "@/lib/types";
 import { DataTable, FormDrawer, StatusChip } from "../DataTable";
 import type { TrackResult } from "../OrdersBoard";
@@ -22,6 +23,10 @@ interface Zone {
   feeInCents: number;
   estimatedMinutes: number | null;
   isActive: boolean;
+  postalCode?: string | null;
+  street?: string | null;
+  city?: string | null;
+  state?: string | null;
 }
 
 interface RatingSummary {
@@ -118,11 +123,32 @@ export function Distribution({
     if (done) setEditingCourier(null);
   }
 
+  async function fillZoneFromCep(input: HTMLInputElement) {
+    const digits = input.value.replace(/\D/g, "");
+    input.value = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5, 8)}` : digits;
+    if (digits.length !== 8) return;
+    try {
+      const found = await api.lookupCep(digits);
+      const formEl = input.form;
+      if (!formEl) return;
+      const set = (name: string, value: string | null | undefined) => {
+        const el = formEl.elements.namedItem(name);
+        if (value && el instanceof HTMLInputElement) el.value = value;
+      };
+      set("district", found.district);
+      set("street", found.street);
+      set("city", found.city);
+      set("state", found.state);
+    } catch {
+      // CEP não encontrado: segue preenchendo à mão.
+    }
+  }
+
   async function saveZone(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const minutes = Number(form.get("minutes")) || null;
-    const payload = { district: text(form, "district"), feeInCents: toCents(form.get("fee")), estimatedMinutes: minutes, isActive: editingZone === "new" ? true : (editingZone as Zone).isActive };
+    const payload = { district: text(form, "district"), feeInCents: toCents(form.get("fee")), estimatedMinutes: minutes, postalCode: text(form, "postalCode"), street: text(form, "street"), city: text(form, "city"), state: text(form, "state")?.toUpperCase() ?? null, isActive: editingZone === "new" ? true : (editingZone as Zone).isActive };
     const done = await action.run(() => (editingZone === "new" ? http.post(`${base}/delivery-zones`, payload) : http.put(`/delivery-zones/${(editingZone as Zone).id}`, payload)));
     if (done) setEditingZone(null);
   }
@@ -293,6 +319,12 @@ export function Distribution({
       {editingZone ? (
         <FormDrawer onClose={() => setEditingZone(null)} subtitle="Bairro atendido" title={editingZone === "new" ? "Novo bairro" : editingZone.district}>
           <form className="drawer-form" onSubmit={saveZone}>
+            <label className="field"><span>CEP</span><input defaultValue={editingZone === "new" ? "" : editingZone.postalCode ?? ""} inputMode="numeric" maxLength={9} name="postalCode" onChange={(event) => void fillZoneFromCep(event.currentTarget)} placeholder="00000-000" /></label>
+            <label className="field"><span>Rua</span><input defaultValue={editingZone === "new" ? "" : editingZone.street ?? ""} name="street" /></label>
+            <div className="field-row">
+              <label className="field"><span>Cidade</span><input defaultValue={editingZone === "new" ? "" : editingZone.city ?? ""} name="city" /></label>
+              <label className="field"><span>UF</span><input defaultValue={editingZone === "new" ? "" : editingZone.state ?? ""} maxLength={2} name="state" /></label>
+            </div>
             <label className="field"><span>Bairro *</span><input defaultValue={editingZone === "new" ? "" : editingZone.district} name="district" required /></label>
             <div className="field-row">
               <label className="field"><span>Taxa (R$)</span><input defaultValue={editingZone === "new" ? "" : (editingZone.feeInCents / 100).toFixed(2).replace(".", ",")} inputMode="decimal" name="fee" /></label>

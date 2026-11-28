@@ -172,6 +172,12 @@ public sealed class ZestService(
         return new ZestAnswerDto(reply.Intent, reply.Text);
     }
 
+    private static string? PaymentNote(Order order, string trackingUrl) =>
+        order.Status == OrderStatus.Cancelled ? null
+        : order.PaymentStatus == PaymentStatus.Paid ? "Pagamento confirmado ✅"
+        : order.PaymentMethod is PaymentMethod.Pix or PaymentMethod.Online ? $"Pagamento ainda pendente. Pague com Pix ou cartão nesta página: {trackingUrl}"
+        : "Pagamento na entrega.";
+
     private async Task<ZestContext> BuildContextAsync(Establishment establishment, string? phone, CancellationToken cancellationToken)
     {
         var categories = await menu.ListCategoriesAsync(establishment.Id, false, cancellationToken);
@@ -195,7 +201,7 @@ public sealed class ZestService(
 
             if (recent.Count > 0)
             {
-                lastOrder = new ZestOrder(recent[0].Code, OrderMessages.StatusLabel(recent[0].Status), urls.TrackingUrl(recent[0].Code));
+                lastOrder = new ZestOrder(recent[0].Code, OrderMessages.StatusLabel(recent[0].Status), urls.TrackingUrl(recent[0].Code), PaymentNote(recent[0], urls.TrackingUrl(recent[0].Code)));
             }
         }
 

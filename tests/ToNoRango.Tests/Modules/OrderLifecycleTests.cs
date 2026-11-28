@@ -111,6 +111,60 @@ public class OrderLifecycleTests
     }
 
     [Fact]
+    public async Task PagarPixPeloWhatsApp_ConfirmaOPedidoSozinho()
+    {
+        var (order, _) = NewOrder(PaymentMethod.Pix);
+
+        await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
+
+        Assert.Equal(PaymentStatus.Paid, order.PaymentStatus);
+        Assert.Equal(OrderStatus.Confirmed, order.Status);
+    }
+
+    [Fact]
+    public async Task PagarOnline_ConfirmaOPedidoSozinho()
+    {
+        var (order, _) = NewOrder(PaymentMethod.Online);
+
+        await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
+
+        Assert.Equal(OrderStatus.Confirmed, order.Status);
+    }
+
+    [Fact]
+    public async Task PagarPixDePedidoAgendado_EsperaALoja()
+    {
+        var (order, _) = NewOrder(PaymentMethod.Pix);
+        order.ScheduleFor(Now.AddHours(5), Now);
+
+        await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
+
+        Assert.Equal(PaymentStatus.Paid, order.PaymentStatus);
+        Assert.Equal(OrderStatus.Pending, order.Status);
+    }
+
+    [Fact]
+    public async Task PagarDinheiro_NaoConfirmaSozinho()
+    {
+        var (order, _) = NewOrder(PaymentMethod.Cash);
+
+        await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
+
+        Assert.Equal(OrderStatus.Pending, order.Status);
+    }
+
+    [Fact]
+    public async Task PagarPixDePedidoCancelado_NaoReabre()
+    {
+        var (order, _) = NewOrder(PaymentMethod.Pix);
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Cancelled, "teste", "desistiu", TestContext.Current.CancellationToken);
+
+        await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+    }
+
+    [Fact]
     public async Task EntregarPedidoEmDinheiro_MarcaComoPago()
     {
         var (order, _) = NewOrder();

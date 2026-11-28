@@ -14,7 +14,7 @@ public sealed record ZestConnectionDto(bool IsConnected, string? KeyHint, DateTi
 
 /// <summary>The key is returned only here, once.</summary>
 /// <summary>What ZEST reads before answering: which Hotel AI the store chose.</summary>
-public sealed record ZestStoreConfigDto(string StoreName, string? HotelBotId, string? HotelBotName);
+public sealed record ZestStoreConfigDto(string StoreName, string? HotelBotId, string? HotelBotName, string? AgentRules = null);
 
 public sealed record ZestConnectionKeyDto(string Key, ZestConnectionDto Connection);
 
@@ -96,8 +96,13 @@ public sealed class ZestConnectorService(
         }
 
         var settings = await whatsAppSettings.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId, cancellationToken);
-        return new ZestStoreConfigDto(establishment.Name, settings?.HotelBotId, settings?.HotelBotName);
+        return new ZestStoreConfigDto(establishment.Name, settings?.HotelBotId, settings?.HotelBotName, AgentRules);
     }
+
+    /// <summary>The Hotel agent follows orders up; the sale (cart, payment, tracking code) belongs to this system's flow.</summary>
+    private const string AgentRules =
+        "Você NÃO vende nem anota pedido: quem monta o pedido, cobra e gera o código de acompanhamento é o sistema da loja. "
+        + "Se o cliente quiser pedir, peça para escrever 'quero pedir'. Você cuida só do acompanhamento: status, entrega e pagamento de pedido já feito.";
 
     private static string Hash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 

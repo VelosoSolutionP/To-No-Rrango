@@ -7,11 +7,13 @@ using ToNoRango.SharedKernel.Results;
 
 namespace ToNoRango.Application.Delivery;
 
-public sealed record DeliveryZoneRequest(string District, long FeeInCents, int? EstimatedMinutes, bool IsActive = true);
+public sealed record DeliveryZoneRequest(string District, long FeeInCents, int? EstimatedMinutes, bool IsActive = true,
+    string? PostalCode = null, string? Street = null, string? City = null, string? State = null);
 
-public sealed record DeliveryZoneDto(Guid Id, string District, long FeeInCents, int? EstimatedMinutes, bool IsActive)
+public sealed record DeliveryZoneDto(Guid Id, string District, long FeeInCents, int? EstimatedMinutes, bool IsActive,
+    string? PostalCode, string? Street, string? City, string? State)
 {
-    public static DeliveryZoneDto From(DeliveryZone zone) => new(zone.Id, zone.District, zone.FeeInCents, zone.EstimatedMinutes, zone.IsActive);
+    public static DeliveryZoneDto From(DeliveryZone zone) => new(zone.Id, zone.District, zone.FeeInCents, zone.EstimatedMinutes, zone.IsActive, zone.PostalCode, zone.Street, zone.City, zone.State);
 }
 
 public sealed record DeliveryQuoteDto(long FeeInCents, int? EstimatedMinutes);
@@ -68,7 +70,8 @@ public sealed class DeliveryService(
                 return Result<DeliveryZoneDto>.Failure(CommonErrors.EstablishmentNotFound);
             }
 
-            var zone = new DeliveryZone(establishment.TenantId, establishment.Id, request.District, request.FeeInCents, request.EstimatedMinutes);
+            var zone = new DeliveryZone(establishment.TenantId, establishment.Id, request.District, request.FeeInCents, request.EstimatedMinutes,
+                request.PostalCode, request.Street, request.City, request.State);
             zones.Add(zone);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -85,7 +88,8 @@ public sealed class DeliveryService(
                 return Result<DeliveryZoneDto>.Failure(AppErrors.NotFound("zone.not_found", "Região não encontrada."));
             }
 
-            zone.Update(request.District, request.FeeInCents, request.EstimatedMinutes, request.IsActive);
+            zone.Update(request.District, request.FeeInCents, request.EstimatedMinutes, request.IsActive,
+                request.PostalCode, request.Street, request.City, request.State);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             return DeliveryZoneDto.From(zone);

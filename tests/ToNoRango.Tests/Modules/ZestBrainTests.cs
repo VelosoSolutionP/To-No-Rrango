@@ -32,6 +32,44 @@ public class ZestBrainTests
     public void Intencao_EReconhecida(string message, ZestIntent intent) =>
         Assert.Equal(intent, ZestBrain.Answer(Context(), message).Intent);
 
+    [Theory]
+    [InlineData("cadê meu pedido?")]
+    [InlineData("já saiu?")]
+    [InlineData("já paguei")]
+    [InlineData("quero acompanhar")]
+    [InlineData("manda o comprovante")]
+    public void Acompanhamento_EPerguntaDePedidoJaFeito(string message) =>
+        Assert.True(ZestBrain.IsOrderQuery(message));
+
+    [Theory]
+    [InlineData("quero pedir")]
+    [InlineData("quanto custa o x burger")]
+    [InlineData("qual o horário")]
+    public void PerguntaComum_NaoEAcompanhamento(string message) =>
+        Assert.False(ZestBrain.IsOrderQuery(message));
+
+    [Fact]
+    public void Acompanhamento_MostraStatusPagamentoELink()
+    {
+        var order = new ZestOrder("TR-123", "em preparo", "https://x/p/TR-123", "Pagamento ainda pendente. Pague com Pix ou cartão nesta página: https://x/p/TR-123");
+
+        var text = ZestBrain.Answer(Context(order), "cadê meu pedido?").Text;
+
+        Assert.Contains("TR-123", text);
+        Assert.Contains("em preparo", text);
+        Assert.Contains("Pagamento ainda pendente", text);
+        Assert.Contains("https://x/p/TR-123", text);
+    }
+
+    [Fact]
+    public void Acompanhamento_SemPedido_NaoInventa()
+    {
+        var reply = ZestBrain.Answer(Context(), "já paguei");
+
+        Assert.Equal(ZestIntent.OrderStatus, reply.Intent);
+        Assert.Contains("Não encontrei pedidos recentes", reply.Text);
+    }
+
     [Fact]
     public void Preco_UsaValorDoCardapio() =>
         Assert.Contains("R$ 20,00", ZestBrain.Answer(Context(), "quanto custa o x burger").Text);

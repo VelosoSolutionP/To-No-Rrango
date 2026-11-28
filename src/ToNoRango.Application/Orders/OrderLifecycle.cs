@@ -61,6 +61,15 @@ public sealed class OrderLifecycle(
         var now = clock.UtcNow;
         order.SetPaymentStatus(PaymentStatus.Paid, now);
 
+        // Paid by Pix or online (e.g. the QR code sent on WhatsApp): the order is closed without waiting for the store.
+        // A scheduled order (store was closed) keeps waiting for the store to open.
+        if (order.Status == OrderStatus.Pending
+            && order.ScheduledFor is null
+            && order.PaymentMethod is PaymentMethod.Pix or PaymentMethod.Online)
+        {
+            await ChangeStatusAsync(order, OrderStatus.Confirmed, "pagamento", "Pagamento confirmado", cancellationToken);
+        }
+
         var alreadyPosted = await entries.AnyAsync(
             entry => entry.Source == FinancialSource.Order && entry.SourceId == order.Id,
             cancellationToken);
