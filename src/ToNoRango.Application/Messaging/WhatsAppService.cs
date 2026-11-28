@@ -565,12 +565,12 @@ public sealed class WhatsAppService(
                     // The customer sees what was understood, so a wrong word is caught before the order closes.
                     _replyVoice = true;
                     _replyPrefix = $"🎤 _Entendi: \"{(heard.Length > 200 ? heard[..200] + "…" : heard)}\"_\n\n";
-                    await ReplyWithZestAsync(establishment, conversation, inbound, heard, now, cancellationToken);
+                    await ReplyWithZestAsync(establishment, conversation, inbound, heard, now, settings, cancellationToken);
                     await SpeakRepliesAsync(conversation, now, cancellationToken);
                 }
                 else
                 {
-                    await ReplyWithZestAsync(establishment, conversation, inbound, text, now, cancellationToken);
+                    await ReplyWithZestAsync(establishment, conversation, inbound, text, now, settings, cancellationToken);
                 }
             }
 
@@ -584,6 +584,7 @@ public sealed class WhatsAppService(
         InboundWhatsApp inbound,
         string text,
         DateTimeOffset now,
+        WhatsAppSettings? settings,
         CancellationToken cancellationToken)
     {
         // Two automatic attendants can answer each other forever; a burst like this is never a person.
@@ -616,6 +617,13 @@ public sealed class WhatsAppService(
 
                 return;
             }
+        }
+
+        // ZEST relays with a Hotel agent chosen: the agent answers everything that is not a sale.
+        // This service only sells; answering here too is what made two attendants reply.
+        if (_collected is not null && !string.IsNullOrWhiteSpace(settings?.HotelBotId) && !ZestBrain.IsHandoff(text))
+        {
+            return;
         }
 
         var answer = await zest.AnswerAsync(establishment, inbound.Phone, text, cancellationToken);
