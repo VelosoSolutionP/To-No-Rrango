@@ -49,13 +49,8 @@ public sealed record StaffMessageRequest(string Text);
 
 public sealed record SetBotRequest(bool Paused);
 
-/// <summary>A customer message relayed by ZEST. Audio goes as base64 (ogg/opus from WhatsApp, or any format ffmpeg reads).</summary>
-public sealed record ConnectorMessageRequest(string Phone, string? Name, string? Text, string? AudioBase64, string? AudioMime, string? MessageId);
-
 /// <summary>One reply to deliver: text, an image (Pix QR Code) or a voice note (ogg/opus).</summary>
 public sealed record ConnectorReply(string? Text, string? ImageBase64, string? AudioBase64);
-
-public sealed record ConnectorReplyDto(IReadOnlyList<ConnectorReply> Replies, bool Handoff, bool Duplicate = false);
 
 public sealed record InboundWhatsApp(string ExternalId, string Phone, string? PushName, string? Text, bool IsAudio, string? AudioBase64 = null, string? AudioMime = null);
 
@@ -480,52 +475,6 @@ public sealed class WhatsAppService(
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             return true;
-        });
-
-    /// <summary>
-    /// ZEST relays a customer message (text or audio) and gets the replies back instead of them
-    /// being sent through Evolution. The conversation, sale and history are the same as WhatsApp.
-    /// </summary>
-    public Task<Result<ConnectorReplyDto>> RelayFromZestAsync(Establishment establishment, ConnectorMessageRequest request, CancellationToken cancellationToken) =>
-        Guarded.RunAsync<ConnectorReplyDto>(async () =>
-        {
-            var phone = PhoneNumber.Digits(request.Phone);
-
-            if (phone.Length < 10)
-            {
-                return Result<ConnectorReplyDto>.Failure(AppErrors.Validation("Telefone do cliente inválido."));
-            }
-
-            if (string.IsNullOrWhiteSpace(request.Text) && string.IsNullOrWhiteSpace(request.AudioBase64))
-            {
-                return Result<ConnectorReplyDto>.Failure(AppErrors.Validation("Envie texto ou áudio."));
-            }
-
-            var externalId = string.IsNullOrWhiteSpace(request.MessageId) ? $"zest-{Guid.NewGuid():N}" : $"zest-{request.MessageId.Trim()}";
-            externalId = externalId.Length > 120 ? externalId[..120] : externalId;
-
-            if (await messages.AnyAsync(message => message.EstablishmentId == establishment.Id && message.ExternalId == externalId, cancellationToken))
-            {
-                return new ConnectorReplyDto([], false, Duplicate: true);
-            }
-
-            var settings = await settingsRepository.FirstOrDefaultAsync(item => item.EstablishmentId == establishment.Id, cancellationToken);
-            var inbound = new InboundWhatsApp(
-                externalId,
-                phone,
-                request.Name,
-                request.Text,
-                !string.IsNullOrWhiteSpace(request.AudioBase64),
-                request.AudioBase64,
-                request.AudioMime);
-
-            _collected = [];
-            var handoff = await ProcessInboundAsync(establishment, settings, inbound, true, cancellationToken);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-
-            var replies = _collected;
-            _collected = null;
-            return new ConnectorReplyDto(replies, handoff);
         });
 
     /// <summary>Stores the customer message, transcribes audio and answers with the sale or the store's knowledge. Returns true when the bot handed over to a person.</summary>

@@ -159,12 +159,6 @@ internal static class ModuleEndpoints
         var webhooks = app.MapGroup("/api/webhooks").WithTags("Webhooks").AllowAnonymous();
 
         // ZEST relays customer messages here and delivers the replies; the store key goes in X-Zest-Key.
-        app.MapPost("/api/zest/{establishmentId:guid}/messages", async (Guid establishmentId, ConnectorMessageRequest request, HttpContext http, ZestConnectorService service, CancellationToken ct) =>
-            (await service.RelayAsync(establishmentId, http.Request.Headers["X-Zest-Key"].ToString(), request, ct)).ToHttpResult())
-            .WithTags("ZEST")
-            .AllowAnonymous()
-            .RequireRateLimiting("zest");
-
         // ZEST pushes a hired dev AI here; the shared service key (Zest:HotelKey) goes as Bearer.
         app.MapPost("/api/zest/dev-instances", async (DevInstanceRequest request, HttpContext http, IConfiguration configuration, ZestHotelService service, CancellationToken ct) =>
         {

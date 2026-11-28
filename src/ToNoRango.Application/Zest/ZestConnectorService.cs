@@ -99,34 +99,6 @@ public sealed class ZestConnectorService(
         return new ZestStoreConfigDto(establishment.Name, settings?.HotelBotId, settings?.HotelBotName);
     }
 
-    /// <summary>Checks the key in constant time and relays the message through the same flow as WhatsApp.</summary>
-    public async Task<Result<ConnectorReplyDto>> RelayAsync(Guid establishmentId, string? key, ConnectorMessageRequest request, CancellationToken cancellationToken)
-    {
-        var connection = await connections.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId, cancellationToken);
-
-        if (connection is null
-            || string.IsNullOrWhiteSpace(key)
-            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(connection.KeyHash), Encoding.ASCII.GetBytes(Hash(key.Trim()))))
-        {
-            return Result<ConnectorReplyDto>.Failure(Error.Unauthorized("zest.key", "Chave do conector inválida."));
-        }
-
-        var establishment = await establishments.GetByIdAsync(establishmentId, cancellationToken);
-
-        if (establishment is null || !establishment.IsActive)
-        {
-            return Result<ConnectorReplyDto>.Failure(CommonErrors.EstablishmentNotFound);
-        }
-
-        if (!await modules.IsAllowedAsync(establishment.TenantId, Modules.Ia, cancellationToken))
-        {
-            return Result<ConnectorReplyDto>.Failure(Error.Forbidden("contract.blocked", "O módulo de IA não está contratado para esta loja."));
-        }
-
-        connection.Used(clock.UtcNow);
-        return await whatsApp.RelayFromZestAsync(establishment, request, cancellationToken);
-    }
-
     private static string Hash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
     private ZestConnectionDto ToDto(Guid establishmentId, ZestConnection? connection) => new(
