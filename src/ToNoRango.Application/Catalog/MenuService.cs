@@ -10,7 +10,8 @@ public sealed class MenuService(
     IEstablishmentRepository establishments,
     IMenuRepository menu,
     IUnitOfWork unitOfWork,
-    IClock clock)
+    IClock clock,
+    IModuleAccess modules)
 {
     public async Task<Result<PublicMenuDto>> GetPublicMenuAsync(string slug, CancellationToken cancellationToken = default)
     {
@@ -25,8 +26,9 @@ public sealed class MenuService(
         var categories = await menu.ListCategoriesAsync(establishment.Id, includeInactive: false, cancellationToken);
         var items = await menu.ListItemsAsync(establishment.Id, includeInactive: false, cancellationToken);
         var combos = await menu.ListCombosAsync(establishment.Id, cancellationToken);
+        var tracking = await modules.IsAllowedAsync(establishment.TenantId, Contracts.Modules.Rastreio, cancellationToken);
 
-        return PublicMenuDto.From(establishment, categories, items, combos, items);
+        return PublicMenuDto.From(establishment, categories, items, combos, items) with { TrackingEnabled = tracking };
     }
 
     public async Task<Result<PublicMenuDto>> GetAdminMenuAsync(Guid establishmentId, CancellationToken cancellationToken = default)

@@ -7,6 +7,9 @@ public sealed record PublicMenuDto(
     EstablishmentDto Establishment,
     IReadOnlyList<MenuCategoryDto> Categories)
 {
+    /// <summary>The store contracted delivery tracking: only then the ZEST sends the tracking link to the customer.</summary>
+    public bool TrackingEnabled { get; init; }
+
     public static PublicMenuDto From(
         Domain.Establishments.Establishment establishment,
         IReadOnlyList<MenuCategory> categories,
