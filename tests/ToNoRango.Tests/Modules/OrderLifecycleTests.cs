@@ -22,6 +22,7 @@ public class OrderLifecycleTests
     private readonly IRepository<StockMovement> _movements = Substitute.For<IRepository<StockMovement>>();
     private readonly IRepository<FinancialEntry> _entries = Substitute.For<IRepository<FinancialEntry>>();
     private readonly IStockStore _stock = Substitute.For<IStockStore>();
+    private readonly IDeliveryDispatcher _dispatcher = Substitute.For<IDeliveryDispatcher>();
     private readonly OrderLifecycle _lifecycle;
 
     public OrderLifecycleTests()
@@ -40,7 +41,7 @@ public class OrderLifecycleTests
             Substitute.For<IAppUrls>(),
             clock);
 
-        _lifecycle = new OrderLifecycle(_recipes, _stockItems, _movements, _stock, _entries, notifier, clock);
+        _lifecycle = new OrderLifecycle(_recipes, _stockItems, _movements, _stock, _entries, notifier, clock, _dispatcher);
     }
 
     private static (Order Order, MenuItem Item) NewOrder(PaymentMethod method = PaymentMethod.Cash)
@@ -188,5 +189,45 @@ public class OrderLifecycleTests
         }
 
         Assert.Equal(PaymentStatus.Pending, order.PaymentStatus);
+    }
+
+    private Order NewDelivery()
+    {
+        var item = new MenuItem(Tenant, Establishment, Guid.NewGuid(), "Açaí", null, null, 1800, true, 0, Now);
+        var order = Order.Create(
+            Tenant, Establishment, "TR-2", "Ana", "11988887777", FulfillmentType.Delivery, PaymentMethod.Pix,
+            "Rua A", "10", null, "Centro", "São Paulo", "SP", "01000000", null, null, 500, "teste", Now);
+        order.AddItem(item, 1, null, null);
+
+        return order;
+    }
+
+    [Fact]
+    public async Task SaidaParaEntrega_GeraRastreioEComandoDoMotoboy()
+    {
+        var order = NewDelivery();
+        var ct = TestContext.Current.CancellationToken;
+
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Confirmed, "t", null, ct);
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Preparing, "t", null, ct);
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Ready, "t", null, ct);
+        await _dispatcher.DidNotReceive().DispatchAsync(order, Arg.Any<CancellationToken>());
+
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.OutForDelivery, "t", null, ct);
+
+        await _dispatcher.Received(1).DispatchAsync(order, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Retirada_NaoGeraRastreioDeMotoboy()
+    {
+        var (order, _) = NewOrder();
+        var ct = TestContext.Current.CancellationToken;
+
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Confirmed, "t", null, ct);
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Preparing, "t", null, ct);
+        await _lifecycle.ChangeStatusAsync(order, OrderStatus.Ready, "t", null, ct);
+
+        await _dispatcher.DidNotReceiveWithAnyArgs().DispatchAsync(default!, default);
     }
 }

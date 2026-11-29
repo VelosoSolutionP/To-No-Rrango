@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<DeliveryService>();
         services.AddScoped<CourierService>();
         services.AddScoped<DeliveryTrackingService>();
+        services.AddScoped<ToNoRango.Application.Orders.IDeliveryDispatcher>(provider => provider.GetRequiredService<DeliveryTrackingService>());
         services.AddScoped<PaymentService>();
         services.AddScoped<PartyService>();
         services.AddScoped<InventoryService>();

@@ -8,6 +8,12 @@ using ToNoRango.SharedKernel.Abstractions;
 
 namespace ToNoRango.Application.Orders;
 
+/// <summary>What happens when a delivery order leaves the store: tracking link and the delivery sent to the courier.</summary>
+public interface IDeliveryDispatcher
+{
+    Task DispatchAsync(Order order, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// Everything that must happen with a status or payment change. Callers run it inside one
 /// transaction, so stock, finance and the outgoing notification commit together with the order.
@@ -19,7 +25,8 @@ public sealed class OrderLifecycle(
     IStockStore stock,
     IRepository<FinancialEntry> entries,
     OrderNotifier notifier,
-    IClock clock)
+    IClock clock,
+    IDeliveryDispatcher? dispatcher = null)
 {
     public async Task ChangeStatusAsync(
         Order order,
@@ -39,6 +46,12 @@ public sealed class OrderLifecycle(
         if (target == OrderStatus.Cancelled && order.StockDeductedAt is not null)
         {
             await RestoreStockAsync(order, changedBy, now, cancellationToken);
+        }
+
+        // The order left the store: the courier gets the delivery and the customer gets the tracking, with no manual step.
+        if (target == OrderStatus.OutForDelivery && order.FulfillmentType == FulfillmentType.Delivery && dispatcher is not null)
+        {
+            await dispatcher.DispatchAsync(order, cancellationToken);
         }
 
         if (target == OrderStatus.Delivered

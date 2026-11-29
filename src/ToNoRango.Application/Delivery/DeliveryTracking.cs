@@ -169,12 +169,29 @@ public sealed class DeliveryTrackingService(
     IAppUrls urls,
     ToNoRango.Application.Orders.OrderNotifier notifier,
     ToNoRango.SharedKernel.Abstractions.IUnitOfWork unitOfWork,
-    TimeProvider clock)
+    TimeProvider clock) : ToNoRango.Application.Orders.IDeliveryDispatcher
 {
     private const int MaxLiveDeliveries = 100;
 
     private static readonly PublicTrackingDto Inactive = new(false);
     private static readonly CourierSessionDto Finished = new(false, null, null, null);
+
+    /// <summary>
+    /// Called when the order leaves the store. The courier is the one already chosen for the order or, when the store has
+    /// only one active courier, that one. Without a courier the tracking link is still created for the customer.
+    /// </summary>
+    public async Task DispatchAsync(Order order, CancellationToken cancellationToken)
+    {
+        var courierId = order.CourierId;
+
+        if (courierId is null)
+        {
+            var active = await couriers.ListAsync(item => item.EstablishmentId == order.EstablishmentId && item.IsActive, item => item.Name, cancellationToken, take: 2);
+            courierId = active.Count == 1 ? active[0].Id : null;
+        }
+
+        await StartAsync(order.Id, courierId, cancellationToken);
+    }
 
     public Task<Result<TrackingLinkDto>> StartAsync(Guid orderId, CancellationToken cancellationToken) =>
         StartAsync(orderId, null, cancellationToken);
