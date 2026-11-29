@@ -148,6 +148,7 @@ public static class ZestSalesFlow
         return HasAny(text, OrderPhrases)
             || (HasAny(text, BuyVerbs) && FindMentionedItem(text, catalog) is not null)
             || SearchQuery(text) is not null
+            || ImplicitMatches(text, catalog) is { Count: > 0 }
             || text is "promocao" or "promocoes" or "promo" or "ofertas" or "combo" or "combos";
     }
 
@@ -916,6 +917,66 @@ public static class ZestSalesFlow
     /// Lists items by search, promotion or combo. Only words the customer used to ask for a list
     /// trigger it, so ordinary answers keep going to the current step.
     /// </summary>
+
+    private static readonly HashSet<string> FillerWords = new(StringComparer.Ordinal)
+    {
+        "quero", "queria", "queremos", "vou", "querer", "me", "ve", "manda", "mande", "gostaria", "pode", "ser",
+        "um", "uma", "uns", "umas", "dois", "duas", "tres", "quatro", "cinco", "seis", "de", "do", "da", "dos", "das",
+        "com", "sem", "por", "favor", "pra", "para", "o", "a", "os", "as", "e", "ai", "ta", "tem", "ter", "sabor",
+        "pedir", "pedido", "comprar", "aqui", "agora", "hoje", "x"
+    };
+
+    /// <summary>The product words the customer wrote ("quero um açaí de 500ml" → açai, 500ml).</summary>
+    private static List<string> ProductWords(string text) => text
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Where(word => word.Length >= 3 && !FillerWords.Contains(word) && !word.All(char.IsDigit))
+        .ToList();
+
+    /// <summary>Items whose name carries every word the customer wrote; falls back to name + description.</summary>
+    private static List<SalesItem> ImplicitMatches(string text, SalesCatalog catalog)
+    {
+        if (text.Contains('?'))
+        {
+            return [];
+        }
+
+        var words = ProductWords(text);
+        var buying = HasAny(text, BuyVerbs);
+
+        if (words.Count == 0 || (!buying && words.Count > 3))
+        {
+            return [];
+        }
+
+        var items = AllItems(catalog).Where(item => item.IsAvailable).ToList();
+        var byName = items.Where(item => words.All(word => ZestBrain.Normalize(item.Name).Contains(word, StringComparison.Ordinal))).ToList();
+
+        return byName.Count > 0
+            ? byName
+            : items.Where(item => words.All(word => ZestBrain.Normalize($"{item.Name} {item.Description}").Contains(word, StringComparison.Ordinal))).ToList();
+    }
+
+    private static SalesTurn? ImplicitSearch(SalesState state, string text, SalesCatalog catalog)
+    {
+        var found = ImplicitMatches(text, catalog);
+
+        if (found.Count == 0)
+        {
+            return null;
+        }
+
+        if (found.Count == 1)
+        {
+            state.SearchIds = [];
+            state.PendingQuantity = ParseQuantityBefore(text);
+            return BeginItem(state, found[0], catalog, "Boa escolha!");
+        }
+
+        state.SearchIds = found.Take(15).Select(item => item.Id).ToList();
+        state.Step = SalesStep.Item;
+        return Reply(state, SearchText(state, catalog, "Qual destes você quer?"));
+    }
+
     private static SalesTurn? TrySearch(SalesState state, string text, SalesCatalog catalog)
     {
         List<SalesItem> found;
@@ -937,7 +998,7 @@ public static class ZestSalesFlow
 
             if (query is null)
             {
-                return null;
+                return ImplicitSearch(state, text, catalog);
             }
 
             var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word => word.Length >= 3).ToList();

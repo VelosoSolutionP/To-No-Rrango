@@ -64,8 +64,30 @@ public class ZestSalesFlowTests
     [InlineData("quero 2 x burger", true)]
     [InlineData("quero saber o horário", false)]
     [InlineData("quanto custa o x burger", false)]
+    [InlineData("acai", true)]
+    [InlineData("quero um acai", true)]
+    [InlineData("oi", false)]
+    [InlineData("obrigado", false)]
     public void IntencaoDeCompra_EDetectada(string message, bool expected) =>
         Assert.Equal(expected, ZestSalesFlow.WantsToOrder(message, Catalog()));
+
+    [Fact]
+    public async Task PedirPeloNome_SemPrefixo_ColocaOItemNoPedido()
+    {
+        var turn = await Conversation("quero um acai");
+
+        Assert.False(turn.Unrecognized);
+        Assert.Contains("Tamanho", turn.Reply);
+    }
+
+    [Fact]
+    public async Task PedirSoOProduto_NoInicio_AbreOItem()
+    {
+        var turn = await Conversation("acai");
+
+        Assert.False(turn.Unrecognized);
+        Assert.Contains("Tamanho", turn.Reply);
+    }
 
     [Fact]
     public async Task AdicionalForaDoCardapio_ERecusadoSemPerderOCarrinho()
