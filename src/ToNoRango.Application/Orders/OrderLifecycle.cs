@@ -74,13 +74,12 @@ public sealed class OrderLifecycle(
         var now = clock.UtcNow;
         order.SetPaymentStatus(PaymentStatus.Paid, now);
 
-        // Paid by Pix or online (e.g. the QR code sent on WhatsApp): the order is closed without waiting for the store.
-        // A scheduled order (store was closed) keeps waiting for the store to open.
-        if (order.Status == OrderStatus.Pending
-            && order.ScheduledFor is null
+        // Pix/online paid: the customer is thanked and the order waits for a person at the store to release it.
+        // Nothing is confirmed here on purpose: the store decides when the order goes on (and to the courier).
+        if (order.Status is OrderStatus.Pending or OrderStatus.Confirmed or OrderStatus.Preparing or OrderStatus.Ready
             && order.PaymentMethod is PaymentMethod.Pix or PaymentMethod.Online)
         {
-            await ChangeStatusAsync(order, OrderStatus.Confirmed, "pagamento", "Pagamento confirmado", cancellationToken);
+            await notifier.NotifyPaymentAsync(order, cancellationToken);
         }
 
         var alreadyPosted = await entries.AnyAsync(
@@ -239,6 +238,14 @@ public sealed class OrderNotifier(
 
         outbox.Add(new OutboundMessage(order.TenantId, order.EstablishmentId, order.CustomerPhone, text, clock.UtcNow));
     }
+
+    /// <summary>Thanks the customer for the payment. The order is now with the store, which releases it for delivery.</summary>
+    public Task NotifyPaymentAsync(Order order, CancellationToken cancellationToken) =>
+        NotifyAsync(
+            order,
+            $"Pagamento confirmado ✅ Obrigado! Recebemos R$ {(order.TotalInCents / 100m):0.00}.".Replace('.', ',')
+            + $"\nSeu pedido {order.Code} já está com a loja, que vai liberar para a entrega. Você recebe o aviso quando sair.\nAcompanhe: {urls.TrackingUrl(order.Code)}",
+            cancellationToken);
 
     public string TrackingUrl(Order order) => urls.TrackingUrl(order.Code);
 }

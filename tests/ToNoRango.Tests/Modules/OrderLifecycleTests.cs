@@ -112,24 +112,24 @@ public class OrderLifecycleTests
     }
 
     [Fact]
-    public async Task PagarPixPeloWhatsApp_ConfirmaOPedidoSozinho()
+    public async Task PagarPixPeloWhatsApp_PedidoEsperaOHumanoLiberar()
     {
         var (order, _) = NewOrder(PaymentMethod.Pix);
 
         await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
 
         Assert.Equal(PaymentStatus.Paid, order.PaymentStatus);
-        Assert.Equal(OrderStatus.Confirmed, order.Status);
+        Assert.Equal(OrderStatus.Pending, order.Status);
     }
 
     [Fact]
-    public async Task PagarOnline_ConfirmaOPedidoSozinho()
+    public async Task PagarOnline_PedidoEsperaOHumanoLiberar()
     {
         var (order, _) = NewOrder(PaymentMethod.Online);
 
         await _lifecycle.MarkPaidAsync(order, TestContext.Current.CancellationToken);
 
-        Assert.Equal(OrderStatus.Confirmed, order.Status);
+        Assert.Equal(OrderStatus.Pending, order.Status);
     }
 
     [Fact]

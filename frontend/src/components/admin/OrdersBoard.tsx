@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatBRL, formatDateTime } from "@/lib/admin-api";
 import { prepLabels, type AdminOrder, type OrderStatus } from "@/lib/types";
 import type { CourierContact } from "./AdminOrders";
+import { printComanda } from "./printComanda";
 
 export type TrackResult = { token: string; sentToCourier: boolean };
 
@@ -383,6 +384,9 @@ export function OrdersBoard({
             </div>
 
             <div className="drawer-actions">
+              <button className="secondary-button" onClick={() => printComanda(selected, paymentLabels[selected.paymentMethod], where(selected))} type="button">
+                Imprimir comanda (não fiscal)
+              </button>
               {nextStatus(selected) ? (
                 <button className="primary-button" disabled={busy === selected.id} onClick={() => void advance(selected)} type="button">
                   {nextStatus(selected)!.label}
