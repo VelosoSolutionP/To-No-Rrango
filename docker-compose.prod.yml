@@ -29,6 +29,8 @@ services:
       Pixabay__Key: "${TNR_PIXABAY_KEY:-}"
       Zest__HotelUrl: "${TNR_ZEST_HOTEL_URL:-}"
       Zest__HotelKey: "${TNR_ZEST_HOTEL_KEY:-}"
+      Ai__ApiKey: "${TNR_AI_API_KEY:-}"
+      Ai__Model: "${TNR_AI_MODEL:-claude-haiku-5-5}"
       # Conta Mercado Pago da Veloso (a mesma do ZEST): vale para toda loja sem conta propria.
       MercadoPago__AccessToken: "${TNR_MP_ACCESS_TOKEN:-}"
       MercadoPago__PublicKey: "${TNR_MP_PUBLIC_KEY:-}"

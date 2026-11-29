@@ -39,6 +39,7 @@ public sealed class ZestSalesService(
     IModuleAccess modules,
     IAppUrls urls,
     ZestService zest,
+    IFreeTextInterpreter interpreter,
     IClock clock)
 {
     private static readonly TimeSpan SaleTimeout = TimeSpan.FromHours(3);
@@ -151,7 +152,31 @@ public sealed class ZestSalesService(
     {
         var catalog = await BuildCatalogAsync(establishment, cancellationToken, phone);
 
-        if (state.Step == SalesStep.Idle && !ZestSalesFlow.WantsToOrder(message, catalog))
+        // The model reads the free text and chooses the module; the rules below stay as the safety net.
+        var understood = interpreter.IsConfigured
+            ? await interpreter.InterpretAsync(
+                new InterpretRequest(
+                    establishment.Name,
+                    state.Step.ToString(),
+                    state.Step == SalesStep.Idle ? string.Empty : ZestSalesFlow.Prompt(state, catalog),
+                    message,
+                    ZestSalesFlow.AvailableItemNames(catalog)),
+                cancellationToken)
+            : null;
+
+        if (understood is not null)
+        {
+            if (state.Step == SalesStep.Idle && !understood.WantsToOrder)
+            {
+                return null;
+            }
+
+            if (understood.Command is not null)
+            {
+                message = understood.Command;
+            }
+        }
+        else if (state.Step == SalesStep.Idle && !ZestSalesFlow.WantsToOrder(message, catalog))
         {
             return null;
         }

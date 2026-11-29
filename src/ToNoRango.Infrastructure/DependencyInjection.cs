@@ -71,6 +71,12 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(10);
         });
 
+        services.AddHttpClient<ToNoRango.Application.Zest.IFreeTextInterpreter, Integrations.AnthropicInterpreter>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["Ai:BaseUrl"] ?? "https://api.anthropic.com/");
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+
         services.AddHttpClient<ToNoRango.Application.Media.IPhotoSearch, PixabayPhotoSearch>(client =>
         {
             client.BaseAddress = new Uri("https://pixabay.com/");

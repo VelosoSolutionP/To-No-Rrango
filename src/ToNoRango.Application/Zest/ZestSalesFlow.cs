@@ -142,6 +142,9 @@ public static class ZestSalesFlow
         ["seis"] = 6, ["sete"] = 7, ["oito"] = 8, ["nove"] = 9, ["dez"] = 10
     };
 
+    public static IReadOnlyList<string> AvailableItemNames(SalesCatalog catalog) =>
+        AllItems(catalog).Where(item => item.IsAvailable).Select(item => item.Name).Distinct().Take(80).ToList();
+
     public static bool WantsToOrder(string message, SalesCatalog catalog)
     {
         var text = ZestBrain.Normalize(message);
