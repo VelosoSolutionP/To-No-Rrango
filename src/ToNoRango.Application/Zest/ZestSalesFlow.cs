@@ -851,7 +851,7 @@ public static class ZestSalesFlow
 
     private static SalesTurn Confirm(SalesState state, string text, SalesCatalog catalog)
     {
-        if (text == "1" || HasAny(text, "confirmar", "confirmo", "sim", "pode"))
+        if (text == "1" || HasAny(text, "confirmar", "confirmo", "sim", "pode", "certo", "ok", "beleza", "blz", "fechado", "isso", "perfeito", "tudo certo", "ta bom", "show", "bora"))
         {
             return new SalesTurn(state, string.Empty, Checkout: true);
         }
@@ -943,7 +943,16 @@ public static class ZestSalesFlow
             return [];
         }
 
-        var words = ProductWords(text);
+        var corpus = ZestBrain.Normalize(string.Join(' ', AllItems(catalog).Where(item => item.IsAvailable).Select(item => $"{item.Name} {item.Description}")));
+        var written = ProductWords(text);
+
+        // Perguntas (preço, horário, taxa...) são do atendimento, não um pedido.
+        if (written.Any(word => word is "quanto" or "custa" or "preco" or "valor" or "horario" or "aberto" or "aberta" or "taxa" or "qual" or "quais" or "onde" or "como" or "status" or "cade"))
+        {
+            return [];
+        }
+
+        var words = written.Where(word => corpus.Contains(word, StringComparison.Ordinal)).ToList();
         var buying = HasAny(text, BuyVerbs);
 
         if (words.Count == 0 || (!buying && words.Count > 3))
