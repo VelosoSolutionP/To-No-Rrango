@@ -46,23 +46,23 @@ def answer(reply):
         print("FALHOU: o CEP de teste não é de um bairro atendido. Defina CEP_ATENDIDO com um CEP de bairro cadastrado.")
         sys.exit(1)
     if "confirmar pedido" in low:
-        return option_number(reply, "confirmar") or "1"
+        return "confirmar"
     if "como vai pagar" in low:
         return option_number(reply, "pix") or "1"
     if "o que você vai querer" in low:
-        return "1"
+        return "Açaí 500ml"
     if "finalizar pedido" in low and "adicionar mais" in low:
-        return option_number(reply, "finalizar") or "2"
+        return "finalizar"
     if "quantas unidades" in low:
         return "1"
     if "adicionais" in low:
         return "0"
-    if "responda o número do item" in low:
-        return "1"
-    if "responda o número" in low:
+    if "nome do item" in low:
+        return "Açaí 500ml"
+    if "me diga qual você prefere" in low or "responda o número" in low:
         return "1"
     if "entrega" in low and "retirada" in low:
-        return option_number(reply, "entrega") or "1"
+        return "entrega"
     if "cep" in low:
         return CEP
     if re.search(r"n[úu]mero", low) and "?" in reply:

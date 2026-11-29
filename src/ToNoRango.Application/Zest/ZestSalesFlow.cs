@@ -238,17 +238,17 @@ public static class ZestSalesFlow
         SalesStep.Item => state.SearchIds.Count > 0 ? SearchText(state, catalog, null) : ItemsText(catalog.Categories[state.CategoryIndex ?? 0]),
         SalesStep.Options => OptionsText(state, catalog),
         SalesStep.Quantity => "Quantas unidades?",
-        SalesStep.CartReview => "Responda *1* para adicionar mais itens ou *2* para finalizar.",
-        SalesStep.Fulfillment => "Responda *1* para entrega ou *2* para retirada.",
+        SalesStep.CartReview => "Quer *adicionar* mais alguma coisa ou pode *finalizar*?",
+        SalesStep.Fulfillment => "É para *entrega* ou *retirada*?",
         SalesStep.Cep => "Qual o seu CEP? Se não souber, escreva *sem cep*.",
         SalesStep.AddressDetails => "Qual o número e o complemento?",
-        SalesStep.SavedAddress => $"Entrego em *{catalog.SavedAddress?.Text}*?\n\n*1* Sim, neste endereço\n*2* Outro endereço",
+        SalesStep.SavedAddress => $"Entrego em *{catalog.SavedAddress?.Text}*?\n\nResponda *sim* ou diga *outro endereço*.",
         SalesStep.Reference => "Tem algum ponto de referência? Escreva ou responda *não*.",
         SalesStep.ManualAddress => "Me manda assim: *rua, número, bairro*.",
         SalesStep.Payment => PaymentText(catalog),
         SalesStep.Change => "Precisa de troco? Escreva para quanto ou *não*.",
         SalesStep.Name => "Qual o seu nome?",
-        SalesStep.Confirm => "Responda *1* para confirmar ou *2* para alterar.",
+        SalesStep.Confirm => "Posso *confirmar* o pedido ou quer *alterar* algo?",
         _ => string.Empty
     };
 
@@ -888,7 +888,7 @@ public static class ZestSalesFlow
 
         var shortcuts = extras.Count == 0 ? string.Empty : $"\nTambém pode escrever {string.Join(" ou ", extras)}.";
 
-        return $"O que você vai querer?\n\n{string.Join('\n', lines)}\n\nResponda o número ou peça direto, tipo *2 {FirstItemName(catalog)}*. Para procurar, escreva *buscar* e o nome.{shortcuts}\nCardápio com fotos: {catalog.MenuUrl}";
+        return $"O que você vai querer?\n\n{string.Join('\n', lines)}\n\nPode pedir direto, tipo *2 {FirstItemName(catalog)}*, ou só o nome. Para procurar, escreva *buscar* e o nome.{shortcuts}\nCardápio com fotos: {catalog.MenuUrl}";
     }
 
     private static string FirstItemName(SalesCatalog catalog) =>
@@ -897,7 +897,7 @@ public static class ZestSalesFlow
     private static string ItemsText(SalesCategory category)
     {
         var lines = category.Items.Where(item => item.IsAvailable).Select((item, index) => ItemLine(item, index));
-        return $"*{category.Name}*\n\n{string.Join('\n', lines)}\n\nResponda o número do item.";
+        return $"*{category.Name}*\n\n{string.Join('\n', lines)}\n\nMe diga o nome do item que quer.";
     }
 
     private static string ItemLine(SalesItem item, int index)
@@ -991,7 +991,7 @@ public static class ZestSalesFlow
     {
         var items = state.SearchIds.Select(id => FindItem(catalog, id)).Where(item => item is not null).Cast<SalesItem>().ToList();
         var lines = items.Select((item, index) => ItemLine(item, index));
-        return $"*{title ?? "Resultado"}*\n\n{string.Join('\n', lines)}\n\nResponda o número do item ou *voltar*.";
+        return $"*{title ?? "Resultado"}*\n\n{string.Join('\n', lines)}\n\nMe diga o nome do item ou escreva *voltar*.";
     }
 
     private static string OptionsText(SalesState state, SalesCatalog catalog)
@@ -1006,7 +1006,7 @@ public static class ZestSalesFlow
         var group = item.Groups[state.PendingGroup];
         var lines = group.Options.Where(option => option.IsAvailable)
             .Select((option, index) => $"*{index + 1}* {option.Name}{(option.PriceInCents > 0 ? $" (+{Money(option.PriceInCents)})" : string.Empty)}");
-        var hint = group.Max > 1 ? $"Pode escolher até {group.Max}, separando por vírgula." : "Responda o número.";
+        var hint = group.Max > 1 ? $"Pode escolher até {group.Max}, separando por vírgula." : "Me diga qual você prefere.";
         var skip = group.Min == 0 ? " Ou *0* para nenhum." : string.Empty;
 
         return $"*{group.Name}*\n\n{string.Join('\n', lines)}\n\n{hint}{skip}";
