@@ -58,7 +58,11 @@ public static class ZestBrain
     };
 
     public static string Fallback(ZestContext context) =>
-        $"Ainda não sei responder isso. Veja o cardápio em {context.MenuUrl} ou escreva *atendente* para falar com a equipe.";
+        $"Não entendi muito bem 😅 Mas posso anotar seu pedido: me diga o que você quer (por exemplo *açaí*) ou escreva *quero pedir*. Cardápio: {context.MenuUrl}\nPara falar com uma pessoa, escreva *atendente*.";
+
+    /// <summary>Cumprimento solto, mesmo com letra repetida ("oii", "ooi", "oie", "olaaa", "opa", "salve").</summary>
+    public static bool IsGreeting(string normalized) =>
+        System.Text.RegularExpressions.Regex.IsMatch(normalized, @"^(o+i+e*|o+l+a+|oie+|opa+|salve|fala|hey|hello|eae+|e ai|tudo bem|td bem|bom dia|boa tarde|boa noite|bd|bt|bn)( .*)?$");
 
     public static bool IsHandoff(string message) =>
         HasAny(Normalize(message), "atendente", "humano", "falar com alguem", "falar com uma pessoa");
@@ -128,9 +132,9 @@ public static class ZestBrain
             return new ZestReply(ZestIntent.Payment, $"Aceitamos: {context.PaymentMethods}.");
         }
 
-        if (HasAny(text, "oi", "ola", "bom dia", "boa tarde", "boa noite", "eai", "e ai"))
+        if (IsGreeting(text) || HasAny(text, "oi", "ola", "bom dia", "boa tarde", "boa noite", "eai", "e ai"))
         {
-            return new ZestReply(ZestIntent.Greeting, $"Olá! Aqui é a ZEST do {context.EstablishmentName}. Posso mostrar o cardápio, preços, taxa de entrega ou o status do seu pedido.");
+            return new ZestReply(ZestIntent.Greeting, $"Olá! 😊 Aqui é o atendimento do {context.EstablishmentName}. Quer fazer um pedido? Me diga o que você quer (por exemplo *açaí*) ou escreva *cardápio*. Também posso passar preços, taxa de entrega e o status do seu pedido.");
         }
 
         if (HasAny(text, "obrigado", "obrigada", "valeu"))

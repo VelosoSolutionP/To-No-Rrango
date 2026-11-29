@@ -152,6 +152,7 @@ public static class ZestSalesFlow
             || (HasAny(text, BuyVerbs) && FindMentionedItem(text, catalog) is not null)
             || SearchQuery(text) is not null
             || ImplicitMatches(text, catalog) is { Count: > 0 }
+            || text is "manda ai" or "manda" or "bora" or "quero" or "quero sim" or "pode ser" or "vamos" or "vamo" or "pode mandar" or "manda ai sim" or "sim quero" or "faz o pedido" or "fazer pedido"
             || text is "promocao" or "promocoes" or "promo" or "ofertas" or "combo" or "combos";
     }
 

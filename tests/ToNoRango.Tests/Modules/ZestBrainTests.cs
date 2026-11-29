@@ -28,6 +28,10 @@ public class ZestBrainTests
     [InlineData("onde fica a loja?", ZestIntent.Address)]
     [InlineData("aceita pix?", ZestIntent.Payment)]
     [InlineData("boa noite", ZestIntent.Greeting)]
+    [InlineData("Oii", ZestIntent.Greeting)]
+    [InlineData("ooi", ZestIntent.Greeting)]
+    [InlineData("oieee", ZestIntent.Greeting)]
+    [InlineData("opa tudo bem", ZestIntent.Greeting)]
     [InlineData("qual o sentido da vida", ZestIntent.Unknown)]
     public void Intencao_EReconhecida(string message, ZestIntent intent) =>
         Assert.Equal(intent, ZestBrain.Answer(Context(), message).Intent);
