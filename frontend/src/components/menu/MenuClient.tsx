@@ -60,6 +60,12 @@ function formatOpening(value: string) {
   return `${date.toLocaleDateString("pt-BR", { weekday: "long" })} às ${time}`;
 }
 
+/** Pix ou pagamento online ainda não pago: o cliente precisa ir pagar, não só acompanhar. */
+function faltaPagar(order: OrderTracking, options: CheckoutOptions | null): boolean {
+  return order.paymentStatus === "Pending" && Boolean(options?.pixOnline || options?.cardOnline)
+    && (order.paymentMethod === "Pix" || order.paymentMethod === "Online");
+}
+
 export function MenuClient({ menu }: MenuClientProps) {
   useStoreTheme(menu.establishment.primaryColor, menu.establishment.secondaryColor);
   const { establishment } = menu;
@@ -407,15 +413,19 @@ export function MenuClient({ menu }: MenuClientProps) {
         <div className="modal-backdrop" role="presentation">
           <section aria-modal="true" className="modal success-modal" role="dialog">
             <div className="success-icon">✓</div>
-            <p className="eyebrow">Pedido confirmado</p>
-            <h2>Seu pedido foi enviado!</h2>
+            {/* 29/11 (dono): com Pix/online pendente a tela dizia "confirmado" e só tinha "Acompanhar";
+                o cliente não achava onde pagar. Falta pagar → diz isso e o botão é "Pagar agora". */}
+            <p className="eyebrow">{faltaPagar(createdOrder, options) ? "Falta pagar" : "Pedido confirmado"}</p>
+            <h2>{faltaPagar(createdOrder, options) ? "Pedido registrado — agora é só pagar" : "Seu pedido foi enviado!"}</h2>
             <p className="muted">
-              Acompanhe o preparo em tempo real usando o código abaixo.
+              {faltaPagar(createdOrder, options)
+                ? "Toque em Pagar agora para gerar o Pix. Depois é só acompanhar nesta mesma tela."
+                : "Acompanhe o preparo em tempo real usando o código abaixo."}
             </p>
             <strong className="order-code">{createdOrder.code}</strong>
             <div className="success-actions">
               <Link className="primary-button" href={`/pedido/${createdOrder.code}`}>
-                Acompanhar pedido
+                {faltaPagar(createdOrder, options) ? `Pagar agora ${formatBRL(createdOrder.totalInCents)}` : "Acompanhar pedido"}
               </Link>
               <button className="secondary-button" onClick={() => setCreatedOrder(null)} type="button">
                 Voltar ao cardápio
