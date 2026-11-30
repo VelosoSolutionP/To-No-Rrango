@@ -146,7 +146,19 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
 
       <OrderPaymentPanel onPaid={reload} order={order} />
 
-      {order.fulfillmentType === "Delivery" && order.status === "OutForDelivery" ? <DeliveryMap code={order.code} dispatched /> : null}
+      {order.fulfillmentType === "Delivery" && ["Confirmed", "Preparing", "Ready"].includes(order.status) ? (
+        <section className="tracking-card delivery-map-card">
+          <h2>Rastreio da entrega</h2>
+          <p className="muted">
+            {order.status === "Ready" ? "Seu pedido está pronto e já vai sair." : "Seu pedido está sendo preparado."} Quando o entregador sair, o mapa
+            com ele a caminho aparece aqui. Esta página atualiza sozinha, pode deixar aberta.
+          </p>
+        </section>
+      ) : null}
+
+      {order.fulfillmentType === "Delivery" && ["Confirmed", "Preparing", "Ready", "OutForDelivery"].includes(order.status) ? (
+        <DeliveryMap code={order.code} dispatched={order.status === "OutForDelivery"} />
+      ) : null}
 
       {order.status === "Cancelled" ? (
         <section className="tracking-card cancellation-card">
