@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { armarSineta, tocarSineta } from "@/lib/sineta";
 import { api, formatBRL, formatDateTime } from "@/lib/api";
 import { prepLabels, type OrderStatus, type OrderTracking } from "@/lib/types";
 import { DeliveryMap } from "./DeliveryMap";
@@ -46,6 +47,22 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
   const [order, setOrder] = useState<OrderTracking | null>(null);
   const [error, setError] = useState<string | null>(null);
   useStoreTheme(order?.storePrimaryColor, order?.storeSecondaryColor);
+  const statusAnterior = useRef<string | null>(null);
+
+  useEffect(() => {
+    armarSineta();
+  }, []);
+
+  // Sineta quando o status do pedido muda (não toca ao abrir a página).
+  useEffect(() => {
+    const atual = order?.status ?? null;
+    if (atual && statusAnterior.current && statusAnterior.current !== atual) {
+      tocarSineta();
+    }
+    if (atual) {
+      statusAnterior.current = atual;
+    }
+  }, [order?.status]);
 
   useEffect(() => {
     let active = true;

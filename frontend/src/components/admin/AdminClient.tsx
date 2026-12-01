@@ -2,7 +2,8 @@
 
 import { DialogHost } from "./Dialog";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { armarSineta, tocarSineta } from "@/lib/sineta";
 import { ApiError } from "@/lib/api";
 import { UNAUTHORIZED_EVENT, adminApi, createAdminHttp, loadModules, login } from "@/lib/admin-api";
 import { clearAdminSession, loadAdminSession, saveAdminSession } from "@/lib/admin-session";
@@ -273,6 +274,28 @@ export function AdminClient() {
       setDataError(messageOf(error));
     }
   }, [selectedId, session]);
+
+  // Sineta: pedido novo ou mudança de status. Não toca na primeira carga nem ao trocar de loja.
+  const statusVistos = useRef<{ loja: string | null; mapa: Map<string, string> | null }>({ loja: null, mapa: null });
+
+  useEffect(() => {
+    armarSineta();
+  }, []);
+
+  useEffect(() => {
+    if (orders.length === 0) {
+      return;
+    }
+    const mapa = new Map(orders.map((o) => [o.id, o.status as string]));
+    const visto = statusVistos.current;
+    if (visto.loja === selectedId && visto.mapa) {
+      const mudou = [...mapa].some(([id, status]) => visto.mapa!.get(id) !== status);
+      if (mudou) {
+        tocarSineta();
+      }
+    }
+    statusVistos.current = { loja: selectedId, mapa };
+  }, [orders, selectedId]);
 
   const refreshOrders = useCallback(async () => {
     if (!session || !selectedId) {
