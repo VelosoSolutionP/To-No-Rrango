@@ -189,6 +189,25 @@ export function MenuClient({ menu }: MenuClientProps) {
     }
   }, [establishment.slug]);
 
+  // Link do lembrete (?retomar=...): devolve o carrinho como o cliente deixou.
+  const [resuming, setResuming] = useState(false);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("retomar");
+
+    if (!id) {
+      return;
+    }
+
+    api
+      .getCartDraft(id)
+      .then((draft) => {
+        setLastOrder(draft.items.map((line) => ({ itemId: line.itemId, quantity: line.quantity, notes: line.notes ?? "", optionIds: line.optionIds ?? [] })));
+        setResuming(true);
+      })
+      .catch(() => undefined);
+  }, []);
+
   /** Refaz o carrinho só com o que ainda existe e está disponível hoje (preço e opções vêm do cardápio atual). */
   const repeatable = useMemo(() => {
     const items = new Map(menu.categories.flatMap((category) => category.items).map((item) => [item.id, item]));
@@ -217,6 +236,15 @@ export function MenuClient({ menu }: MenuClientProps) {
 
     return lines;
   }, [lastOrder, menu.categories]);
+
+  useEffect(() => {
+    if (resuming && repeatable.length > 0) {
+      setResuming(false);
+      setCart(repeatable);
+      setCartOpen(true);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [resuming, repeatable]);
 
   function repeatLastOrder() {
     setCart(repeatable);

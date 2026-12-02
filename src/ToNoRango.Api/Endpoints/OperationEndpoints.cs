@@ -127,6 +127,14 @@ internal static class OperationEndpoints
 
         var publicGroup = app.MapGroup("/api/public").WithTags("Público");
 
+        publicGroup.MapPut("/establishments/{slug}/cart-draft", async (string slug, CartDraftRequest request, CartDraftService service, CancellationToken ct) =>
+            (await service.SaveAsync(slug, request, ct)).ToHttpResult())
+            .RequireRateLimiting("public");
+
+        publicGroup.MapGet("/cart-drafts/{id:guid}", async (Guid id, CartDraftService service, CancellationToken ct) =>
+            (await service.GetAsync(id, ct)).ToHttpResult())
+            .RequireRateLimiting("public");
+
         publicGroup.MapGet("/establishments/{slug}/coupon", async (string slug, string code, long subtotalInCents, CouponService service, CancellationToken ct) =>
             (await service.CheckAsync(slug, code, subtotalInCents, ct)).ToHttpResult())
             .RequireRateLimiting("public");

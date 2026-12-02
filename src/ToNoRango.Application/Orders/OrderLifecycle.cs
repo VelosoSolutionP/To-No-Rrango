@@ -220,24 +220,29 @@ public sealed class OrderNotifier(
         NotifyAsync(order, OrderMessages.For(order, urls.TrackingUrl(order.Code)), cancellationToken);
 
     /// <summary>Queues a message to the customer through the store's WhatsApp, when it is connected and allowed to notify.</summary>
-    public async Task NotifyAsync(Order order, string text, CancellationToken cancellationToken)
+    public Task NotifyAsync(Order order, string text, CancellationToken cancellationToken) =>
+        NotifyPhoneAsync(order.TenantId, order.EstablishmentId, order.CustomerPhone, text, cancellationToken);
+
+    public async Task NotifyPhoneAsync(Guid tenantId, Guid establishmentId, string phone, string text, CancellationToken cancellationToken)
     {
         // Counter sales without a phone have nobody to tell.
-        if (!sender.IsConfigured || Domain.Common.PhoneNumber.Digits(order.CustomerPhone).Length < 10)
+        if (!sender.IsConfigured || Domain.Common.PhoneNumber.Digits(phone).Length < 10)
         {
             return;
         }
 
-        var current = await settings.FirstOrDefaultAsync(item => item.EstablishmentId == order.EstablishmentId, cancellationToken);
+        var current = await settings.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId, cancellationToken);
 
         if (current is not { IsReady: true, NotifyOrderStatus: true }
-            || !await modules.IsAllowedAsync(order.TenantId, Modules.WhatsApp, cancellationToken))
+            || !await modules.IsAllowedAsync(tenantId, Modules.WhatsApp, cancellationToken))
         {
             return;
         }
 
-        outbox.Add(new OutboundMessage(order.TenantId, order.EstablishmentId, order.CustomerPhone, text, clock.UtcNow));
+        outbox.Add(new OutboundMessage(tenantId, establishmentId, phone, text, clock.UtcNow));
     }
+
+    public string ResumeUrl(string slug, Guid draftId) => $"{urls.MenuUrl(slug)}?retomar={draftId}";
 
     /// <summary>Thanks the customer for the payment. The order is now with the store, which releases it for delivery.</summary>
     public Task NotifyPaymentAsync(Order order, CancellationToken cancellationToken) =>

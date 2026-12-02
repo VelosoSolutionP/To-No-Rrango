@@ -20,6 +20,7 @@ public sealed class OrderService(
     OrderLifecycle lifecycle,
     OrderNotifier notifier,
     Marketing.CouponService couponService,
+    Marketing.CartDraftService cartDrafts,
     IOrderEvents events,
     IUnitOfWork unitOfWork,
     IClock clock)
@@ -222,6 +223,8 @@ public sealed class OrderService(
 
                 return true;
             }, cancellationToken);
+
+            await cartDrafts.DiscardAsync(establishment.Id, request.CustomerPhone, CancellationToken.None);
 
             return OrderTrackingDto.From(order);
         }

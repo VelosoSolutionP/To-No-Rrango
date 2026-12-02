@@ -109,6 +109,31 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
     }
   }
 
+  // Carrinho guardado: se o cliente digitar nome e telefone e não finalizar, a loja pode lembrar uma vez.
+  // Falhar aqui nunca atrapalha o pedido.
+  useEffect(() => {
+    if (customerPhone.replace(/\D/g, "").length < 10 || !customerName.trim() || lines.length === 0) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      api
+        .saveCartDraft(establishment.slug, {
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          items: lines.map((line) => ({
+            itemId: line.item.id,
+            quantity: line.quantity,
+            notes: line.notes || null,
+            optionIds: line.options.map((selected) => selected.option.id),
+          })),
+        })
+        .catch(() => undefined);
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [customerName, customerPhone, lines, establishment.slug]);
+
   async function applyCoupon() {
     setCouponMessage(null);
     try {
@@ -296,6 +321,7 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
                 placeholder="(11) 99999-9999"
                 value={customerPhone}
               />
+              <small className="muted">Se você não finalizar, a loja pode te lembrar uma vez pelo WhatsApp.</small>
             </label>
           </div>
 

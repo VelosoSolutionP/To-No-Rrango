@@ -67,6 +67,17 @@ export const api = {
     });
   },
 
+  saveCartDraft(
+    slug: string,
+    body: { customerName: string; customerPhone: string; items: Array<{ itemId: string; quantity: number; notes: string | null; optionIds: string[] }> },
+  ): Promise<unknown> {
+    return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/cart-draft`, { method: "PUT", body: JSON.stringify(body) });
+  },
+
+  getCartDraft(id: string): Promise<{ slug: string; items: Array<{ itemId: string; quantity: number; notes: string | null; optionIds: string[] }> }> {
+    return apiFetch(`/api/public/cart-drafts/${encodeURIComponent(id)}`, { cache: "no-store" });
+  },
+
   checkCoupon(slug: string, code: string, subtotalInCents: number): Promise<{ code: string; discountInCents: number; label: string }> {
     const query = new URLSearchParams({ code, subtotalInCents: String(subtotalInCents) });
     return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/coupon?${query}`, { cache: "no-store" });

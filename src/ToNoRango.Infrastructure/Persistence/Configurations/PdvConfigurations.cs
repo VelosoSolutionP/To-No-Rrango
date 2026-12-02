@@ -306,3 +306,21 @@ public sealed class CouponConfiguration : IEntityTypeConfiguration<ToNoRango.Dom
         builder.HasIndex(coupon => coupon.TenantId);
     }
 }
+
+public sealed class CartDraftConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.CartDraft>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.CartDraft> builder)
+    {
+        builder.ToTable("cart_drafts", "marketing");
+        builder.HasKey(draft => draft.Id);
+        builder.Property(draft => draft.Id).ValueGeneratedNever();
+        builder.Property(draft => draft.PhoneKey).HasMaxLength(20).IsRequired();
+        builder.Property(draft => draft.Phone).HasMaxLength(20).IsRequired();
+        builder.Property(draft => draft.CustomerName).HasMaxLength(120).IsRequired();
+        builder.Property(draft => draft.ItemsJson).HasColumnType("text").IsRequired();
+        builder.Property(draft => draft.Summary).HasMaxLength(300).IsRequired();
+        builder.HasIndex(draft => new { draft.EstablishmentId, draft.PhoneKey }).IsUnique();
+        builder.HasIndex(draft => draft.UpdatedAt);
+        builder.HasIndex(draft => draft.TenantId);
+    }
+}

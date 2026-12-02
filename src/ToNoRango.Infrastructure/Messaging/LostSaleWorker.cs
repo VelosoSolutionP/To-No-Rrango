@@ -71,6 +71,44 @@ public sealed class LostSaleWorker(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await RemindAbandonedCartsAsync(db, notifier, stores, now, cancellationToken);
+    }
+
+    /// <summary>Carts left at checkout: one reminder, with a link that puts the cart back as it was.</summary>
+    private static async Task RemindAbandonedCartsAsync(
+        ToNoRangoDbContext db, OrderNotifier notifier, IEstablishmentRepository stores, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // Personal data is not kept for long: a cart older than a week is gone.
+        await db.Set<Domain.Marketing.CartDraft>().IgnoreQueryFilters()
+            .Where(draft => draft.UpdatedAt < now - TimeSpan.FromDays(7))
+            .ExecuteDeleteAsync(cancellationToken);
+
+        var drafts = await db.Set<Domain.Marketing.CartDraft>()
+            .IgnoreQueryFilters()
+            .Where(draft => draft.ReminderAt == null
+                && draft.UpdatedAt >= now - Domain.Marketing.CartDraft.RemindUntil
+                && draft.UpdatedAt <= now - Domain.Marketing.CartDraft.RemindAfter)
+            .OrderBy(draft => draft.UpdatedAt)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        foreach (var draft in drafts.Where(draft => draft.NeedsReminder(now)))
+        {
+            var store = await stores.GetByIdAsync(draft.EstablishmentId, cancellationToken);
+
+            if (store is not null)
+            {
+                var name = draft.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "tudo bem";
+                await notifier.NotifyPhoneAsync(draft.TenantId, draft.EstablishmentId, draft.Phone,
+                    $"Oi, {name}! Você deixou um pedido pela metade no {store.Name} 😊\n{draft.Summary}\n"
+                    + $"Retome de onde parou, seu carrinho está guardado: {notifier.ResumeUrl(store.Slug, draft.Id)}\n"
+                    + "Se não quiser mais, é só ignorar esta mensagem.", cancellationToken);
+            }
+
+            draft.MarkReminded(now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     internal static string RecoveryMessage(string firstName, string? storeName, Order order, string url) => $"Oi, {firstName}! Seu pedido {order.Code}{(storeName is null ? string.Empty : $" no {storeName}")} está guardado, só falta o pagamento 😊\n"
