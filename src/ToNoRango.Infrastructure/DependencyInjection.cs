@@ -128,6 +128,7 @@ public static class DependencyInjection
         if (!fiscalOnly)
         {
             services.AddHostedService<OutboxWorker>();
+            services.AddHostedService<LostSaleWorker>();
 
             if (radar.Enabled)
             {

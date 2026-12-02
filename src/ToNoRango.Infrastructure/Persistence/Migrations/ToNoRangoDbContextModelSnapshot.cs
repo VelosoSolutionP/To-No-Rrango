@@ -2485,6 +2485,9 @@ namespace ToNoRango.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ReadyPhotoId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("RecoveryReminderAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("ScheduledFor")
                         .HasColumnType("timestamp with time zone");
 

@@ -58,6 +58,9 @@ public sealed class Order : AggregateRoot
 
     /// <summary>Photo of the finished order, taken by the kitchen and shown on the customer's timeline.</summary>
     public Guid? ReadyPhotoId { get; private set; }
+
+    /// <summary>When the customer was reminded to pay an order left unpaid. One reminder per order.</summary>
+    public DateTimeOffset? RecoveryReminderAt { get; private set; }
     public Guid? CourierId { get; private set; }
     public string? CourierName { get; private set; }
     public DateTimeOffset? CourierAssignedAt { get; private set; }
@@ -402,6 +405,22 @@ public sealed class Order : AggregateRoot
 
     public void SetTable(string? tableLabel) =>
         TableLabel = string.IsNullOrWhiteSpace(tableLabel) ? null : Ensure.MaxLength(tableLabel.Trim(), 20, nameof(TableLabel));
+
+    public static readonly TimeSpan RecoveryAfter = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan RecoveryUntil = TimeSpan.FromHours(3);
+
+    /// <summary>An online order (Pix or card) the customer made and never paid: a sale about to be lost.</summary>
+    public bool NeedsRecoveryReminder(DateTimeOffset now) =>
+        Status == OrderStatus.Pending
+        && PaymentStatus == PaymentStatus.Pending
+        && PaymentMethod is PaymentMethod.Pix or PaymentMethod.Online
+        && Channel is OrderChannel.Web or OrderChannel.WhatsApp
+        && RecoveryReminderAt is null
+        && ScheduledFor is null
+        && now - CreatedAt >= RecoveryAfter
+        && now - CreatedAt <= RecoveryUntil;
+
+    public void MarkRecoveryReminder(DateTimeOffset now) => RecoveryReminderAt = now;
 
     public void SetReadyPhoto(Guid mediaId, DateTimeOffset now)
     {
