@@ -55,6 +55,9 @@ public sealed class Order : AggregateRoot
     /// <summary>Who took the order at the table, when a waiter did.</summary>
     public string? WaiterName { get; private set; }
     public string? DeliveryReference { get; private set; }
+
+    /// <summary>Photo of the finished order, taken by the kitchen and shown on the customer's timeline.</summary>
+    public Guid? ReadyPhotoId { get; private set; }
     public Guid? CourierId { get; private set; }
     public string? CourierName { get; private set; }
     public DateTimeOffset? CourierAssignedAt { get; private set; }
@@ -399,6 +402,12 @@ public sealed class Order : AggregateRoot
 
     public void SetTable(string? tableLabel) =>
         TableLabel = string.IsNullOrWhiteSpace(tableLabel) ? null : Ensure.MaxLength(tableLabel.Trim(), 20, nameof(TableLabel));
+
+    public void SetReadyPhoto(Guid mediaId, DateTimeOffset now)
+    {
+        ReadyPhotoId = Ensure.NotEmpty(mediaId, nameof(mediaId));
+        UpdatedAt = now;
+    }
 
     public void SetDeliveryReference(string? reference) =>
         DeliveryReference = string.IsNullOrWhiteSpace(reference) ? null : Ensure.MaxLength(reference.Trim(), 150, nameof(DeliveryReference));

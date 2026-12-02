@@ -31,11 +31,13 @@ export function Kitchen({
   error,
   onAdvance,
   onAdvanceItem,
+  onPhoto,
 }: {
   orders: AdminOrder[];
   error: string | null;
   onAdvance: (orderId: string, status: OrderStatus, reason: string | null) => Promise<void>;
   onAdvanceItem?: (orderId: string, itemId: string, status: ItemPrepStatus) => Promise<void>;
+  onPhoto?: (orderId: string, file: File) => Promise<void>;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -170,6 +172,22 @@ export function Kitchen({
                         <div className="ticket-progress" title={`${done} de ${items.length} prontos`}>
                           <i style={{ width: `${(done / items.length) * 100}%` }} />
                         </div>
+                      ) : null}
+                      {onPhoto && (order.status === "Preparing" || order.status === "Ready") ? (
+                        <label className="ticket-photo">
+                          {order.readyPhotoId ? "📷 Foto enviada · trocar" : "📷 Foto do pedido pronto"}
+                          <input
+                            accept="image/*"
+                            capture="environment"
+                            hidden
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              event.target.value = "";
+                              if (file) void run(order.id, () => onPhoto(order.id, file));
+                            }}
+                            type="file"
+                          />
+                        </label>
                       ) : null}
                       <button className="ticket-action" disabled={busyId === order.id} onClick={() => void run(order.id, () => onAdvance(order.id, column.next(order), null))} type="button">
                         {column.action} →

@@ -42,6 +42,7 @@ import type { ManualDraft } from "./modules/FiscalExtras";
 import { Kitchen } from "./modules/Kitchen";
 import { Radar } from "./modules/Radar";
 import { Coupons } from "./modules/Coupons";
+import { prepare } from "./ImageUpload";
 import { Compras } from "./modules/Compras";
 import { Overview } from "./modules/Overview";
 import { Pdv } from "./modules/Pdv";
@@ -474,6 +475,17 @@ export function AdminClient() {
     });
   }
 
+  async function sendReadyPhoto(orderId: string, file: File) {
+    if (!http) {
+      return;
+    }
+
+    await runMutation(async () => {
+      await http.upload(`/orders/${orderId}/ready-photo`, await prepare(file));
+      await refreshOrders();
+    });
+  }
+
   async function markPaid(orderId: string) {
     if (!http) {
       return;
@@ -655,7 +667,7 @@ export function AdminClient() {
               />
             ) : null}
 
-            {tab === "kitchen" && hasEstablishment ? <Kitchen error={mutationError ?? dataError} onAdvance={updateOrderStatus} onAdvanceItem={http ? advanceItem : undefined} orders={orders} /> : null}
+            {tab === "kitchen" && hasEstablishment ? <Kitchen error={mutationError ?? dataError} onAdvance={updateOrderStatus} onAdvanceItem={http ? advanceItem : undefined} onPhoto={http ? sendReadyPhoto : undefined} orders={orders} /> : null}
             {tab === "tables" && hasEstablishment && http ? <Pdv canManage={canManage} establishmentId={selectedId} http={http} menu={menu} onChanged={refreshOrders} orders={orders} variant="tables" /> : null}
             {tab === "pdv" && hasEstablishment && http ? <Pdv canManage={canManage} establishmentId={selectedId} http={http} menu={menu} onChanged={refreshOrders} orders={orders} /> : null}
             {tab === "fiscal" && hasEstablishment && http ? (

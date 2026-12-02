@@ -205,6 +205,29 @@ internal static class AdminEndpoints
         })
         .WithName("AtualizarStatusPedido");
 
+        operations.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager, UserRole.Attendant, UserRole.Kitchen).MapPost("/orders/{orderId:guid}/ready-photo", async (
+            Guid orderId,
+            HttpRequest request,
+            ToNoRango.Application.Orders.OrderPhotoService service,
+            CancellationToken cancellationToken) =>
+        {
+            if (!request.HasFormContentType || (await request.ReadFormAsync(cancellationToken)).Files.GetFile("file") is not { } file)
+            {
+                return Results.Problem(title: "media.missing", detail: "Tire ou escolha a foto do pedido.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (file.Length > ToNoRango.Application.Media.MediaService.MaxBytes)
+            {
+                return Results.Problem(title: "media.too_large", detail: "A foto precisa ter até 5 MB.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, cancellationToken);
+            return (await service.SetReadyPhotoAsync(orderId, buffer.ToArray(), cancellationToken)).ToHttpResult();
+        })
+        .DisableAntiforgery()
+        .WithName("FotoDoPedidoPronto");
+
         operations.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager, UserRole.Attendant).RequireModule(Modules.Rastreio).MapPost("/orders/{orderId:guid}/tracking", async (
             Guid orderId,
             ToNoRango.Application.Delivery.DeliveryTrackingService service,

@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ToNoRango.Application.Zest.ZestHotelService>();
         services.AddScoped<ToNoRango.Application.Feedback.RatingService>();
         services.AddScoped<ToNoRango.Application.Marketing.CouponService>();
+        services.AddScoped<ToNoRango.Application.Orders.OrderPhotoService>();
         services.AddScoped<NfeImportService>();
         services.AddScoped<FiscalService>();
         services.AddScoped<FiscalNoteSource>();

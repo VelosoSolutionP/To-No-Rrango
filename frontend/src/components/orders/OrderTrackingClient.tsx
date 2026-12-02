@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { armarSineta, tocarSineta } from "@/lib/sineta";
-import { api, formatBRL, formatDateTime } from "@/lib/api";
+import { API_BASE_URL, api, formatBRL, formatDateTime } from "@/lib/api";
 import { prepLabels, type OrderStatus, type OrderTracking } from "@/lib/types";
 import { DeliveryMap } from "./DeliveryMap";
 import { OrderPaymentPanel } from "./OrderPaymentPanel";
@@ -108,6 +108,29 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
 
   const currentIndex = order ? flow.indexOf(order.status) : -1;
 
+  /** Hora em que cada etapa aconteceu, tirada do histórico real do pedido. */
+  const stepTimes = useMemo(() => {
+    const times = new Map<string, string>();
+
+    if (order) {
+      times.set("Pending", order.createdAt);
+
+      for (const entry of order.statusHistory ?? []) {
+        times.set(entry.toStatus, entry.changedAt);
+      }
+    }
+
+    return times;
+  }, [order]);
+
+  const clock = (value?: string) =>
+    value ? new Date(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : null;
+
+  const totalMinutes =
+    order?.deliveredAt && order.createdAt
+      ? Math.max(1, Math.round((new Date(order.deliveredAt).getTime() - new Date(order.createdAt).getTime()) / 60000))
+      : null;
+
   if (error && !order) {
     return (
       <main className="tracking-page pub-hud">
@@ -194,13 +217,21 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
                 <li className={`${done ? "is-done" : ""} ${current ? "is-current" : ""}`} key={status}>
                   <span className="timeline-dot">{done ? "✓" : index + 1}</span>
                   <div>
-                    <strong>{statusLabels[status]}</strong>
+                    <strong>
+                      {statusLabels[status]}
+                      {(done || current) && clock(stepTimes.get(status)) ? <span className="timeline-time"> · {clock(stepTimes.get(status))}</span> : null}
+                    </strong>
                     <small>{statusDescriptions[status]}</small>
                   </div>
                 </li>
               );
             })}
           </ol>
+          {order.readyPhotoId ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img alt="Foto do seu pedido pronto" className="ready-photo" src={`${API_BASE_URL}/api/public/media/${order.readyPhotoId}`} />
+          ) : null}
+          {totalMinutes ? <p className="muted">Pedido entregue em {totalMinutes} min desde que foi feito.</p> : null}
         </section>
       )}
 

@@ -69,7 +69,8 @@ public sealed record OrderDto(
     string? CourierName = null,
     string? WaiterName = null,
     string? DeliveryIssue = null,
-    DateTimeOffset? DeliveryIssueAt = null)
+    DateTimeOffset? DeliveryIssueAt = null,
+    Guid? ReadyPhotoId = null)
 {
     public static OrderDto From(Order order) => new(
         order.Id,
@@ -114,7 +115,8 @@ public sealed record OrderDto(
         order.CourierName,
         order.WaiterName,
         order.DeliveryIssue,
-        order.DeliveryIssueAt);
+        order.DeliveryIssueAt,
+        order.ReadyPhotoId);
 }
 
 public sealed record OrderTrackingDto(
@@ -143,7 +145,8 @@ public sealed record OrderTrackingDto(
     string? CourierName = null,
     bool HasDeliveryIssue = false,
     string? StorePrimaryColor = null,
-    string? StoreSecondaryColor = null)
+    string? StoreSecondaryColor = null,
+    Guid? ReadyPhotoId = null)
 {
     public static OrderTrackingDto From(Order order) => new(
         order.Code,
@@ -169,7 +172,8 @@ public sealed record OrderTrackingDto(
         order.DiscountInCents,
         order.TableLabel,
         order.CourierName,
-        order.DeliveryIssue is not null);
+        order.DeliveryIssue is not null,
+        ReadyPhotoId: order.ReadyPhotoId);
 
     private static string MaskPhone(string phone)
     {

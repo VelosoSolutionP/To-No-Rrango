@@ -192,6 +192,7 @@ export interface OrderTracking {
   cancelReason: string | null;
   items: OrderItem[];
   statusHistory: OrderStatusHistory[];
+  readyPhotoId?: string | null;
 }
 
 export interface AdminOrder extends OrderTracking {

@@ -4876,3 +4876,8 @@ button.store-status { background: none; border: 0; color: inherit; font: inherit
 
 .repeat-order { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 14px 16px; flex-wrap: wrap; }
 .repeat-order p { margin: 2px 0 0; }
+
+.timeline-time { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+
+.ready-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; margin-top: 12px; }
+.ticket-photo { display: block; text-align: center; padding: 10px; margin: 8px 0 0; border: 1px dashed currentColor; border-radius: 10px; cursor: pointer; font-size: .9rem; }
