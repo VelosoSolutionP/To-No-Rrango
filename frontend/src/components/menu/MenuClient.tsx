@@ -66,6 +66,10 @@ function faltaPagar(order: OrderTracking, options: CheckoutOptions | null): bool
     && (order.paymentMethod === "Pix" || order.paymentMethod === "Online");
 }
 
+interface SavedLine { itemId: string; quantity: number; notes: string; optionIds: string[] }
+
+const lastOrderKey = (slug: string) => `tnr:last-order:${slug}`;
+
 export function MenuClient({ menu }: MenuClientProps) {
   useStoreTheme(menu.establishment.primaryColor, menu.establishment.secondaryColor);
   const { establishment } = menu;
@@ -75,6 +79,7 @@ export function MenuClient({ menu }: MenuClientProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<OrderTracking | null>(null);
   const [options, setOptions] = useState<CheckoutOptions | null>(null);
+  const [lastOrder, setLastOrder] = useState<SavedLine[]>([]);
 
   const count = cartCount(cart);
   const subtotal = cartSubtotal(cart);
@@ -174,7 +179,65 @@ export function MenuClient({ menu }: MenuClientProps) {
     setCheckoutOpen(true);
   }
 
+  // "Pedir de novo": o último pedido fica guardado neste aparelho, só com o que é preciso para refazê-lo.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(lastOrderKey(establishment.slug)) ?? "[]") as SavedLine[];
+      setLastOrder(Array.isArray(saved) ? saved : []);
+    } catch {
+      setLastOrder([]);
+    }
+  }, [establishment.slug]);
+
+  /** Refaz o carrinho só com o que ainda existe e está disponível hoje (preço e opções vêm do cardápio atual). */
+  const repeatable = useMemo(() => {
+    const items = new Map(menu.categories.flatMap((category) => category.items).map((item) => [item.id, item]));
+    const lines: CartLine[] = [];
+
+    for (const saved of lastOrder) {
+      const item = items.get(saved.itemId);
+
+      if (!item || !item.isActive || !item.isAvailable) {
+        continue;
+      }
+
+      const chosen: CartOption[] = [];
+
+      for (const group of item.optionGroups) {
+        for (const option of group.options) {
+          if (saved.optionIds.includes(option.id) && option.isAvailable) {
+            chosen.push({ groupName: group.name, option });
+          }
+        }
+      }
+
+      const key = `${cartLineKey(item.id, chosen.map((selected) => selected.option.id))}:${saved.notes}`;
+      lines.push({ key, item, quantity: saved.quantity, notes: saved.notes, options: chosen });
+    }
+
+    return lines;
+  }, [lastOrder, menu.categories]);
+
+  function repeatLastOrder() {
+    setCart(repeatable);
+    setCartOpen(true);
+  }
+
   function handleOrderCreated(order: OrderTracking) {
+    try {
+      localStorage.setItem(
+        lastOrderKey(establishment.slug),
+        JSON.stringify(cart.map((line) => ({
+          itemId: line.item.id,
+          quantity: line.quantity,
+          notes: line.notes,
+          optionIds: line.options.map((selected) => selected.option.id),
+        }))),
+      );
+    } catch {
+      // Sem armazenamento no aparelho: o pedido segue normal, só não fica salvo.
+    }
+
     setCheckoutOpen(false);
     setCart([]);
     setCreatedOrder(order);
@@ -276,6 +339,17 @@ export function MenuClient({ menu }: MenuClientProps) {
       </nav>
 
       <main className="menu-main">
+        {repeatable.length > 0 && cart.length === 0 && !closed ? (
+          <div className="repeat-order card">
+            <div>
+              <strong>Pedir de novo?</strong>
+              <p className="muted">
+                {repeatable.map((line) => `${line.quantity}× ${line.item.name}`).join(", ")} · {formatBRL(cartSubtotal(repeatable))}
+              </p>
+            </div>
+            <button className="primary-button" onClick={repeatLastOrder} type="button">Repetir pedido</button>
+          </div>
+        ) : null}
         {categories.length === 0 && searching ? (
           <div className="empty-state card">
             <h2>Nada encontrado</h2>

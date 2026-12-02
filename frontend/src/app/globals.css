@@ -4873,3 +4873,6 @@ button.store-status { background: none; border: 0; color: inherit; font: inherit
 
 .coupon-box { display: flex; gap: 8px; margin: 12px 0 4px; }
 .coupon-box input { flex: 1; text-transform: uppercase; }
+
+.repeat-order { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 14px 16px; flex-wrap: wrap; }
+.repeat-order p { margin: 2px 0 0; }
