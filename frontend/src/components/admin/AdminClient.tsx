@@ -41,6 +41,7 @@ import { Fiscal } from "./modules/Fiscal";
 import type { ManualDraft } from "./modules/FiscalExtras";
 import { Kitchen } from "./modules/Kitchen";
 import { Radar } from "./modules/Radar";
+import { Coupons } from "./modules/Coupons";
 import { Compras } from "./modules/Compras";
 import { Overview } from "./modules/Overview";
 import { Pdv } from "./modules/Pdv";
@@ -51,7 +52,7 @@ import { Products } from "./modules/Products";
 import { Icon } from "./Icon";
 import { Settings } from "./modules/Settings";
 
-type Tab = "overview" | "orders" | "kitchen" | "tables" | "pdv" | "distribution" | "products" | "menu" | "customers" | "suppliers" | "inventory" | "finance" | "fiscal" | "reports" | "zest" | "radar" | "compras" | "integrations" | "settings";
+type Tab = "overview" | "orders" | "kitchen" | "tables" | "pdv" | "distribution" | "products" | "menu" | "customers" | "suppliers" | "inventory" | "finance" | "fiscal" | "reports" | "zest" | "radar" | "compras" | "coupons" | "integrations" | "settings";
 
 const roleName: Record<UserRole, string> = { Owner: "Dono", Manager: "Gerente", Attendant: "Atendente", Kitchen: "Cozinha" };
 
@@ -68,6 +69,7 @@ const tabs: Array<{ id: Tab; group: string; label: string; roles: UserRole[]; mo
   { id: "products", group: "Cadastros", label: "Produtos", roles: management, modules: ["cardapio"] },
   { id: "menu", group: "Cadastros", label: "Cardápio", roles: management, modules: ["cardapio"] },
   { id: "customers", group: "Cadastros", label: "Clientes", roles: ["Owner", "Manager", "Attendant"], modules: ["clientes"] },
+  { id: "coupons", group: "Cadastros", label: "Cupons", roles: management, modules: ["pedidos"] },
   { id: "suppliers", group: "Cadastros", label: "Fornecedores", roles: management, modules: ["estoque"] },
   { id: "inventory", group: "Gestão", label: "Estoque", roles: management, modules: ["estoque"] },
   { id: "finance", group: "Gestão", label: "Financeiro", roles: management, modules: ["financeiro"] },
@@ -95,7 +97,7 @@ const products: Array<{ id: Product; label: string; icon: string }> = [
 const tabIcons: Record<Tab, string> = {
   overview: "overview", orders: "orders", kitchen: "kitchen", tables: "table", pdv: "pos", distribution: "truck",
   products: "box", menu: "menu", customers: "customers", suppliers: "parties",
-  inventory: "inventory", finance: "finance", fiscal: "fiscal", reports: "reports", zest: "zest", radar: "reports", compras: "finance", integrations: "plug", settings: "settings",
+  inventory: "inventory", finance: "finance", fiscal: "fiscal", reports: "reports", zest: "zest", radar: "reports", compras: "finance", coupons: "menu", integrations: "plug", settings: "settings",
 };
 
 function messageOf(error: unknown): string {
@@ -675,6 +677,7 @@ export function AdminClient() {
               </section>
             ) : null}
             {tab === "radar" && http ? <Radar http={http} /> : null}
+            {tab === "coupons" && hasEstablishment && http ? <Coupons establishmentId={selectedId} http={http} /> : null}
             {tab === "compras" && hasEstablishment && http ? <Compras establishmentId={selectedId} http={http} /> : null}
             {tab === "zest" && hasEstablishment && http ? <ZestIa establishmentId={selectedId} http={http} /> : null}
 

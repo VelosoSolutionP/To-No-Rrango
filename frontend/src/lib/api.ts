@@ -67,6 +67,11 @@ export const api = {
     });
   },
 
+  checkCoupon(slug: string, code: string, subtotalInCents: number): Promise<{ code: string; discountInCents: number; label: string }> {
+    const query = new URLSearchParams({ code, subtotalInCents: String(subtotalInCents) });
+    return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/coupon?${query}`, { cache: "no-store" });
+  },
+
   getDeliveryQuote(slug: string, district: string): Promise<{ feeInCents: number; estimatedMinutes: number | null }> {
     const query = new URLSearchParams({ district });
     return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/delivery-quote?${query.toString()}`, {

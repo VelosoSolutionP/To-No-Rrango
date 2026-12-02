@@ -1,3 +1,4 @@
+using ToNoRango.Application.Marketing;
 using ToNoRango.Application.Abstractions;
 using ToNoRango.Application.Payments;
 using System.Security.Claims;
@@ -114,7 +115,21 @@ internal static class OperationEndpoints
             .MapGet($"{Establishment}/ratings", async (Guid establishmentId, int? days, RatingService service, CancellationToken ct) =>
                 (await service.SummaryAsync(establishmentId, days ?? 30, ct)).ToHttpResult());
 
+        var marketing = admin.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager);
+        marketing.MapGet($"{Establishment}/coupons", async (Guid establishmentId, CouponService service, CancellationToken ct) =>
+            Results.Ok(await service.ListAsync(establishmentId, ct)));
+        marketing.MapPost($"{Establishment}/coupons", async (Guid establishmentId, CouponRequest request, CouponService service, CancellationToken ct) =>
+            (await service.SaveAsync(establishmentId, null, request, ct)).ToHttpResult());
+        marketing.MapPut($"{Establishment}/coupons/{{couponId:guid}}", async (Guid establishmentId, Guid couponId, CouponRequest request, CouponService service, CancellationToken ct) =>
+            (await service.SaveAsync(establishmentId, couponId, request, ct)).ToHttpResult());
+        marketing.MapDelete($"{Establishment}/coupons/{{couponId:guid}}", async (Guid establishmentId, Guid couponId, CouponService service, CancellationToken ct) =>
+            (await service.DeleteAsync(establishmentId, couponId, ct)).ToHttpResult());
+
         var publicGroup = app.MapGroup("/api/public").WithTags("Público");
+
+        publicGroup.MapGet("/establishments/{slug}/coupon", async (string slug, string code, long subtotalInCents, CouponService service, CancellationToken ct) =>
+            (await service.CheckAsync(slug, code, subtotalInCents, ct)).ToHttpResult())
+            .RequireRateLimiting("public");
 
         publicGroup.MapGet("/orders/{code}/rating", async (string code, RatingService service, CancellationToken ct) =>
             (await service.GetStateAsync(code, ct)).ToHttpResult());

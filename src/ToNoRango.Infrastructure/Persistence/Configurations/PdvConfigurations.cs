@@ -292,3 +292,17 @@ public sealed class ServiceInvoiceConfiguration : IEntityTypeConfiguration<ToNoR
         builder.HasIndex(note => note.TenantId);
     }
 }
+
+public sealed class CouponConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.Coupon>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.Coupon> builder)
+    {
+        builder.ToTable("coupons", "marketing");
+        builder.HasKey(coupon => coupon.Id);
+        builder.Property(coupon => coupon.Id).ValueGeneratedNever();
+        builder.Property(coupon => coupon.Code).HasMaxLength(20).IsRequired();
+        builder.Property(coupon => coupon.Description).HasMaxLength(120);
+        builder.HasIndex(coupon => new { coupon.EstablishmentId, coupon.Code }).IsUnique();
+        builder.HasIndex(coupon => coupon.TenantId);
+    }
+}

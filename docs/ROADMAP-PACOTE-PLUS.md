@@ -1,0 +1,86 @@
+# Roadmap: Pacote Plus (todos os nichos, moderno e didático)
+
+Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]** são padrões que adotei para não travar e que podem ser trocados.
+
+## 0. Princípios
+1. **Um botão, a IA faz o trabalho.** Cada rotina (cotar, comprar, emitir nota, mandar guia ao contador) tem um botão e um resumo em português simples antes de confirmar.
+2. **Moderno e didático, não futurista [assumido].** Mantém as cores ZEST, tira os efeitos de HUD/neon (`admin-hud.css`, `admin-neon.css`, `hud-public.css`), tema claro por padrão, botões grandes, textos curtos, um assistente de primeiros passos com checklist.
+3. **Não depender de API que não existe.** Todo fornecedor entra por um canal universal (WhatsApp, e-mail, planilha, XML de NF-e). API própria do fornecedor é um bônus, só ligada depois de ler a documentação e testar.
+4. **Tudo rastreado.** Todo pedido, compra e cotação tem linha do tempo.
+
+## 1. Onde estamos (verificado no código)
+| Área | Estado |
+|---|---|
+| Cardápio, pedido, PDV com caixa, combos, promoção, agendamento | Pronto |
+| Pix/cartão Mercado Pago, comanda não fiscal | Pronto |
+| WhatsApp com bot por regras, áudio, entregador com código | Pronto |
+| Rastreio do entregador com mapa | Pronto |
+| Estoque, fornecedores e compras (`/suppliers`, `/purchases`) | Existe, sem cotação |
+| Fiscal: NFC-e, NF-e, SPED via ACBr; portal `/contador` com troca de mensagens e pacote | Codificado; **não validado na SEFAZ** (falta certificado A1 real) |
+| Setor cozinha/bar por item | Existe; tela dedicada em tempo real **a conferir** |
+| Cupom | Quase nada (1 arquivo) |
+| Cotação, fidelidade/cashback, "pedir de novo", linha do tempo do cliente | Não existe |
+
+## 2. Funcionalidades novas, por onda
+
+### Onda 1: vender mais e recomprar (maior ganho, menor risco)
+- **Pedir de novo** em 1 toque (cardápio e WhatsApp: "o mesmo de sempre?").
+- **Cupom** (percentual ou valor, pedido mínimo, validade, limite de uso): **FEITO e publicado em 2026-12-02** (painel Cadastros > Cupons e campo no carrinho). Faltam frete grátis e primeira compra.
+- **Fidelidade com cashback** simples: % do pedido volta como saldo na própria loja [assumido: 3% padrão, loja altera].
+- **Linha do tempo do pedido** para o cliente: recebido, pago, em preparo, pronto (com foto), saiu, entregue. Usa o `OrderStatusHistory` que já existe.
+- **PWA instalável** do cardápio (ícone na tela, aviso de status por notificação).
+- **Estimativa de tempo** calculada pelo histórico real da loja.
+
+### Onda 2: cozinha em tempo real
+- **Tela de cozinha em tela cheia** (KDS): cartões por pedido, cor por atraso, som ao chegar, botão grande "pronto", tempo por etapa, filtro cozinha/bar/chapa.
+- **Foto do pedido pronto** com 1 toque, que vai para a linha do tempo do cliente. [assumido: foto do prato pronto, não câmera ao vivo.] Câmera ao vivo da cozinha exige consentimento da equipe (LGPD), custa banda e expõe a operação; fica como opcional da fase 2, com liga/desliga e sem gravação.
+
+### Onda 3: compras e cotação grátis por IA (todo nicho)
+Fluxo de um botão: **"Cotar o que está acabando"**.
+1. O sistema monta a lista a partir do estoque mínimo (ou o dono cola/fala uma lista).
+2. Envia o pedido de cotação a todos os fornecedores cadastrados pelo canal que cada um aceita (WhatsApp, e-mail, link de formulário).
+3. A IA lê as respostas (texto, áudio, PDF, planilha) e monta a **tabela comparativa**: preço unitário, prazo, mínimo, frete.
+4. O dono vê o **melhor combo** (menor total, ou menor prazo) e aperta **Comprar**: sai um pedido por fornecedor.
+5. **Importa o XML da NF-e de entrada**: dá entrada no estoque e atualiza o custo do produto sozinho.
+- Modelo novo: `Quotation`, `QuotationRequest` (por fornecedor), `QuotationOffer`. Reaproveita `Supplier` e `Purchase`.
+- Incluído no pacote Plus; a IA roda no ZEST conforme a regra "IA só dentro do ZEST".
+- **Fornecedores de BH e Grande BH [assumido: "atendentes" = fornecedores/atacadistas]:** começar por um cadastro curado de atacadistas e distribuidoras da região, todos pelo canal universal. API só onde existir e for confirmada (ver seção 5).
+
+### Onda 4: contador e fiscal prontos na assinatura
+- **No cadastro da loja**, perguntar: nome da contadora, e-mail, WhatsApp e **qual sistema ela usa**. Gera convite automático para o portal `/contador`.
+- **Entrega mensal automática** ao contador: pacote de XMLs, relatório de vendas, SPED quando o regime exigir. Já existe `accountant-package`; falta agendar e mandar sozinho.
+- **Guias:** o sistema calcula e gera o demonstrativo para o contador conferir. A emissão oficial da guia (DAS, DARF) continua com a contadora ou com o sistema dela. Não prometo gerar guia paga sem ela.
+- **Conectores por sistema contábil:** exportação nos layouts que cada sistema importa, feita um por vez conforme descobrirmos qual a contadora usa.
+- **Fiscal continua módulo à parte**, como o dono definiu. Pré-requisito para vender: validar NFC-e na homologação com certificado A1.
+
+### Onda 5: nichos
+Cada nicho vira um **modelo de loja** (cardápio, campos, fluxos prontos), escolhido no cadastro:
+| Nicho | Extras plausíveis |
+|---|---|
+| Restaurante/marmitaria | cardápio do dia, marmita por dia da semana, assinatura semanal |
+| Lanchonete/hamburgueria | montagem de lanche, adicionais, ponto da carne |
+| Pizzaria | meio a meio, borda, tamanho |
+| Açaí/sorveteria | monte o seu, balança por peso |
+| Padaria/confeitaria | encomenda com data, sinal de reserva, foto de referência |
+| Adega/distribuidora | atacado por caixa/fardo, tabela por faixa, recompra, controle de idade |
+| Bar | comanda aberta, divisão de conta, gorjeta |
+| Café | fidelidade por selo, retirada rápida |
+
+## 3. Balanço: onde estamos atrás e à frente
+Sem copiar nada: as ideias abaixo saem do que o consumidor espera de qualquer app de pedido hoje.
+- **Atrás:** (1) descoberta e audiência, porque o grande apelo dos apps de marketplace é ter milhões de clientes já dentro; (2) recompra e retenção (pedir de novo, cupom, cashback); (3) app instalável e notificação; (4) previsão de tempo; (5) confiança social (avaliações visíveis, selo).
+- **À frente:** zero comissão por pedido, cliente é da loja e não do app, venda por conversa no WhatsApp, rastreio próprio, fiscal e contador, PDV, estoque e compras, cotação por IA.
+- **Leitura honesta:** a diferença que o dono sente é, em boa parte, **audiência**, e funcionalidade não resolve isso sozinha. O que equilibra é fazer **cada loja trazer e reter a sua própria base** (Onda 1) e entregar o que o marketplace não entrega (Ondas 3 e 4).
+
+## 4. Ordem recomendada
+1. Onda 1 (rápida, visível ao cliente final).
+2. Onda 2 (cozinha), em paralelo com a revisão visual moderna.
+3. Onda 4, validação fiscal em homologação (depende do certificado A1).
+4. Onda 3 (cotação), a maior e a mais diferenciada.
+5. Onda 5 conforme os primeiros clientes de cada nicho.
+
+## 5. Pontos que dependem de fora (não consigo resolver sozinho)
+- Certificado A1 de um CNPJ para homologar NFC-e/NF-e.
+- Lista de fornecedores reais e quais têm API. Só confirmo API lendo a documentação do fornecedor.
+- Qual sistema contábil a primeira contadora usa.
+- Preço do pacote Plus (nada definido; qualquer número seria chute).

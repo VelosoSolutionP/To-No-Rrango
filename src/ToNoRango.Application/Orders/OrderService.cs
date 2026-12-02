@@ -19,6 +19,7 @@ public sealed class OrderService(
     DeliveryService delivery,
     OrderLifecycle lifecycle,
     OrderNotifier notifier,
+    Marketing.CouponService couponService,
     IOrderEvents events,
     IUnitOfWork unitOfWork,
     IClock clock)
@@ -183,9 +184,25 @@ public sealed class OrderService(
                         $"O pedido mínimo é de R$ {establishment.MinimumOrderInCents / 100m:0.00}."));
             }
 
+            Domain.Marketing.Coupon? redeemed = null;
+
+            if (!string.IsNullOrWhiteSpace(request.CouponCode) && !IsStaff(channel))
+            {
+                var resolved = await couponService.ResolveAsync(establishment.Id, request.CouponCode, order.SubtotalInCents, cancellationToken);
+
+                if (resolved.IsFailure)
+                {
+                    return Result<OrderTrackingDto>.Failure(resolved.Error);
+                }
+
+                redeemed = resolved.Value.Coupon;
+                order.ApplyDiscount(resolved.Value.DiscountInCents, $"Cupom {redeemed.Code}", now);
+            }
+
             await unitOfWork.ExecuteInTransactionAsync(async token =>
             {
                 await orders.AddAsync(order, token);
+                redeemed?.Redeem();
                 await unitOfWork.SaveChangesAsync(token);
                 if (Domain.Common.PhoneNumber.Digits(order.CustomerPhone).Length >= 10)
                 {

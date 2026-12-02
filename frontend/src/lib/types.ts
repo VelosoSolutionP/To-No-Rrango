@@ -134,6 +134,7 @@ export interface CreateOrderRequest {
   deliveryAddress: DeliveryAddress | null;
   items: CreateOrderItem[];
   tableLabel?: string;
+  couponCode?: string | null;
 }
 
 export interface OrderItemOption {

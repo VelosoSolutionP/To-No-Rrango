@@ -4870,3 +4870,6 @@ button.store-status { background: none; border: 0; color: inherit; font: inherit
 .pix-expired { display: grid; gap: 10px; justify-items: center; margin: 12px auto; text-align: center; }
 .pix-expired strong { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) { .pix-countdown i b { transition: none; } }
+
+.coupon-box { display: flex; gap: 8px; margin: 12px 0 4px; }
+.coupon-box input { flex: 1; text-transform: uppercase; }

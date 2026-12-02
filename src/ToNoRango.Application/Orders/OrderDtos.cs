@@ -11,7 +11,8 @@ public sealed record CreateOrderRequest(
     string? IdempotencyKey,
     DeliveryAddressRequest? DeliveryAddress,
     IReadOnlyList<CreateOrderItemRequest> Items,
-    string? TableLabel = null);
+    string? TableLabel = null,
+    string? CouponCode = null);
 
 public sealed record DeliveryAddressRequest(
     string Street,

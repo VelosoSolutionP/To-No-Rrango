@@ -110,6 +110,7 @@ public sealed class ToNoRangoDbContext : DbContext
         ApplyTenantFilter<ToNoRango.Domain.Pdv.CashSession>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Pdv.CashMovement>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Feedback.OrderRating>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Marketing.Coupon>(modelBuilder);
         ApplyTenantFilter<KnowledgeGap>(modelBuilder);
         ApplyTenantFilter<FiscalNumberGap>(modelBuilder);
         ApplyTenantFilter<FiscalAuditEntry>(modelBuilder);

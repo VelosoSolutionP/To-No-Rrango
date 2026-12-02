@@ -77,6 +77,9 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
   const [options, setOptions] = useState<CheckoutOptions | null>(null);
   const [zoneFee, setZoneFee] = useState<number | null>(null);
   const [zoneError, setZoneError] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; discountInCents: number } | null>(null);
+  const [couponMessage, setCouponMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setIdempotencyKey(crypto.randomUUID());
@@ -106,6 +109,18 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
     }
   }
 
+  async function applyCoupon() {
+    setCouponMessage(null);
+    try {
+      const checked = await api.checkCoupon(establishment.slug, couponInput.trim(), subtotal);
+      setCoupon({ code: checked.code, discountInCents: checked.discountInCents });
+      setCouponInput(checked.code);
+    } catch (reason) {
+      setCoupon(null);
+      setCouponMessage(reason instanceof Error ? reason.message : "Não foi possível usar este cupom.");
+    }
+  }
+
   async function quoteDistrict(district: string) {
     if (!options?.hasDeliveryZones || !district.trim()) {
       return;
@@ -123,7 +138,8 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
 
   const subtotal = cartSubtotal(lines);
   const deliveryFee = fulfillmentType === "Delivery" ? (zoneFee ?? (options?.hasDeliveryZones ? 0 : establishment.deliveryFeeInCents)) : 0;
-  const total = subtotal + deliveryFee;
+  const discount = coupon ? Math.min(coupon.discountInCents, subtotal) : 0;
+  const total = subtotal - discount + deliveryFee;
   const belowMinimum = subtotal < establishment.minimumOrderInCents;
 
   const fulfillmentOptions = useMemo(() => {
@@ -174,6 +190,7 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
       tableLabel: tableLabel ?? undefined,
       notes: notes.trim() || null,
       idempotencyKey: idempotencyKey || null,
+      couponCode: coupon?.code ?? null,
       deliveryAddress:
         fulfillmentType === "Delivery"
           ? {
@@ -409,6 +426,12 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
               <span>Subtotal</span>
               <strong>{formatBRL(subtotal)}</strong>
             </div>
+            {discount > 0 ? (
+              <div className="summary-row">
+                <span>Cupom {coupon?.code}</span>
+                <strong>- {formatBRL(discount)}</strong>
+              </div>
+            ) : null}
             {deliveryFee > 0 ? (
               <div className="summary-row">
                 <span>Entrega</span>
@@ -420,6 +443,18 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
               <strong>{formatBRL(total)}</strong>
             </div>
           </div>
+
+          <div className="coupon-box">
+            <input
+              aria-label="Cupom de desconto"
+              onChange={(event) => { setCouponInput(event.target.value); setCoupon(null); }}
+              placeholder="Tem um cupom? Digite aqui"
+              value={couponInput}
+            />
+            <button className="button secondary" disabled={!couponInput.trim()} onClick={applyCoupon} type="button">Aplicar</button>
+          </div>
+          {coupon ? <p className="muted">Cupom aplicado: você economiza {formatBRL(discount)}.</p> : null}
+          {couponMessage ? <p className="form-error">{couponMessage}</p> : null}
 
           {zoneError && fulfillmentType === "Delivery" ? <p className="form-error">{zoneError}</p> : null}
           {error ? <p className="form-error">{error}</p> : null}
