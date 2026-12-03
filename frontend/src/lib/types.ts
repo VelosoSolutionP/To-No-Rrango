@@ -135,6 +135,7 @@ export interface CreateOrderRequest {
   items: CreateOrderItem[];
   tableLabel?: string;
   couponCode?: string | null;
+  cashbackToken?: string | null;
 }
 
 export interface OrderItemOption {
@@ -165,7 +166,14 @@ export interface OrderStatusHistory {
   reason: string | null;
 }
 
+export interface TimeEstimate {
+  minMinutes: number;
+  maxMinutes: number;
+}
+
 export interface OrderTracking {
+  estimateMinMinutes?: number | null;
+  estimateMaxMinutes?: number | null;
   code: string;
   fulfillmentType: FulfillmentType;
   status: OrderStatus;

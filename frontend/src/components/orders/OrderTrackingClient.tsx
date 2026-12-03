@@ -208,6 +208,13 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
       ) : (
         <section className="tracking-card">
           <h2>Andamento</h2>
+          {order.estimateMinMinutes && order.estimateMaxMinutes && order.status !== "Delivered" ? (
+            <p className="muted">
+              🕒 Previsão {order.fulfillmentType === "Delivery" ? "de chegada" : "para retirar"}: entre{" "}
+              {clock(new Date(new Date(order.createdAt).getTime() + order.estimateMinMinutes * 60000).toISOString())} e{" "}
+              {clock(new Date(new Date(order.createdAt).getTime() + order.estimateMaxMinutes * 60000).toISOString())}.
+            </p>
+          ) : null}
           <ol className="timeline">
             {flow.map((status, index) => {
               const done = index < currentIndex;

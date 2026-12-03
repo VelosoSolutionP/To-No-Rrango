@@ -432,6 +432,14 @@ public sealed class Order : AggregateRoot
         DeliveryReference = string.IsNullOrWhiteSpace(reference) ? null : Ensure.MaxLength(reference.Trim(), 150, nameof(DeliveryReference));
 
     /// <summary>A discount given at the counter. It cannot exceed the products, and needs a reason.</summary>
+    /// <summary>Free delivery: the customer is not charged the fee.</summary>
+    public void WaiveDeliveryFee(DateTimeOffset now)
+    {
+        DeliveryFeeInCents = 0;
+        RecalculateTotals();
+        UpdatedAt = now;
+    }
+
     public void ApplyDiscount(long discountInCents, string? reason, DateTimeOffset now)
     {
         if (discountInCents < 0 || discountInCents > SubtotalInCents)

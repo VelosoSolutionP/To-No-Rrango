@@ -4881,3 +4881,14 @@ button.store-status { background: none; border: 0; color: inherit; font: inherit
 
 .ready-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; margin-top: 12px; }
 .ticket-photo { display: block; text-align: center; padding: 10px; margin: 8px 0 0; border: 1px dashed currentColor; border-radius: 10px; cursor: pointer; font-size: .9rem; }
+
+.cashback-box { display: grid; gap: 0.5rem; }
+.cashback-box > .button { justify-self: start; }
+
+/* Cupons, cashback e convites: campos em grade, sem sobrepor, com o texto em linha inteira. */
+.promo-form.promo-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.9rem; align-items: end; }
+.promo-form.promo-form > h3, .promo-form.promo-form > p, .promo-form.promo-form > .form-error { grid-column: 1 / -1; margin: 0; }
+.promo-form.promo-form > label { display: grid; gap: 0.35rem; min-width: 0; margin: 0; }
+.promo-form.promo-form input:not([type="checkbox"]), .promo-form.promo-form select { width: 100%; min-width: 0; box-sizing: border-box; }
+.promo-form.promo-form > label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 0.5rem; min-height: 2.4rem; }
+.promo-form.promo-form > button { justify-self: start; min-height: 2.6rem; }

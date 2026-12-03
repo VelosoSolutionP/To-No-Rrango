@@ -130,7 +130,21 @@ internal static class OperationEndpoints
         marketing.MapPut($"{Establishment}/winback", async (Guid establishmentId, WinBackRequest request, WinBackService service, CancellationToken ct) =>
             (await service.SaveAsync(establishmentId, request, ct)).ToHttpResult());
 
+        marketing.MapGet($"{Establishment}/cashback", async (Guid establishmentId, CashbackService service, CancellationToken ct) =>
+            (await service.GetAsync(establishmentId, ct)).ToHttpResult());
+        marketing.MapPut($"{Establishment}/cashback", async (Guid establishmentId, CashbackSettingsRequest request, CashbackService service, CancellationToken ct) =>
+            (await service.SaveAsync(establishmentId, request, ct)).ToHttpResult());
+
         var publicGroup = app.MapGroup("/api/public").WithTags("Público");
+
+        publicGroup.MapGet("/establishments/{slug}/cashback", async (string slug, CashbackService service, CancellationToken ct) =>
+            (await service.ProgramAsync(slug, ct)).ToHttpResult()).RequireRateLimiting("public");
+        publicGroup.MapPost("/establishments/{slug}/cashback/code", async (string slug, CashbackCodeRequest request, CashbackService service, CancellationToken ct) =>
+            (await service.RequestCodeAsync(slug, request, ct)).ToHttpResult()).RequireRateLimiting("public");
+        publicGroup.MapPost("/establishments/{slug}/cashback/verify", async (string slug, CashbackVerifyRequest request, CashbackService service, CancellationToken ct) =>
+            (await service.VerifyAsync(slug, request, ct)).ToHttpResult()).RequireRateLimiting("public");
+        publicGroup.MapGet("/establishments/{slug}/estimate", async (string slug, string? district, ToNoRango.Application.Orders.DeliveryEstimateService service, CancellationToken ct) =>
+            (await service.BySlugAsync(slug, district, ct)).ToHttpResult()).RequireRateLimiting("public");
 
         publicGroup.MapPut("/establishments/{slug}/cart-draft", async (string slug, CartDraftRequest request, CartDraftService service, CancellationToken ct) =>
             (await service.SaveAsync(slug, request, ct)).ToHttpResult())
@@ -140,8 +154,8 @@ internal static class OperationEndpoints
             (await service.GetAsync(id, ct)).ToHttpResult())
             .RequireRateLimiting("public");
 
-        publicGroup.MapGet("/establishments/{slug}/coupon", async (string slug, string code, long subtotalInCents, CouponService service, CancellationToken ct) =>
-            (await service.CheckAsync(slug, code, subtotalInCents, ct)).ToHttpResult())
+        publicGroup.MapGet("/establishments/{slug}/coupon", async (string slug, string code, long subtotalInCents, string? phone, CouponService service, CancellationToken ct) =>
+            (await service.CheckAsync(slug, code, subtotalInCents, ct, phone)).ToHttpResult())
             .RequireRateLimiting("public");
 
         publicGroup.MapGet("/orders/{code}/rating", async (string code, RatingService service, CancellationToken ct) =>

@@ -106,7 +106,12 @@ public static class WinBackRules
     public static string Invitation(string customerName, string storeName, Coupon coupon, string menuUrl)
     {
         var name = customerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "tudo bem";
-        var discount = coupon.Kind == CouponKind.Percent ? $"{coupon.Value}% de desconto" : $"R$ {Reais(coupon.Value)} de desconto";
+        var discount = coupon.Kind switch
+        {
+            CouponKind.Percent => $"{coupon.Value}% de desconto",
+            CouponKind.Fixed => $"R$ {Reais(coupon.Value)} de desconto",
+            _ => "entrega grátis"
+        };
         var minimum = coupon.MinimumOrderInCents > 0 ? $" em pedidos a partir de R$ {Reais(coupon.MinimumOrderInCents)}" : string.Empty;
 
         return $"Oi, {name}! Faz um tempo que você não pede no {storeName} 😊\n"

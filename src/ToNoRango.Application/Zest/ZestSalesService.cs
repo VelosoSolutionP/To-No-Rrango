@@ -30,6 +30,7 @@ public sealed class ZestSalesService(
     IMenuRepository menu,
     IEstablishmentRepository establishments,
     IRepository<Order> orders,
+    IOrderRepository orderRepository,
     IRepository<Conversation> conversations,
     IRepository<KnowledgeEntry> knowledge,
     DeliveryService delivery,
@@ -73,7 +74,22 @@ public sealed class ZestSalesService(
         string idempotencyKey,
         CancellationToken cancellationToken)
     {
-        var turn = await RunTurnAsync(establishment, state, message, customerName, cancellationToken, phone);
+        var last = state.Step == SalesStep.Idle ? await LastOrderLinesAsync(establishment.Id, phone, cancellationToken) : [];
+        var turn = last.Count > 0 && ZestSalesFlow.WantsRepeat(message)
+            ? ZestSalesFlow.Repeat(state, last, await BuildCatalogAsync(establishment, cancellationToken, phone))
+            : null;
+
+        if (turn is null)
+        {
+            var starting = state.Step == SalesStep.Idle;
+            turn = await RunTurnAsync(establishment, state, message, customerName, cancellationToken, phone);
+
+            // Someone who has ordered before is offered the usual when a new sale opens.
+            if (turn is not null && starting && last.Count > 0 && turn.State.Step is SalesStep.Category)
+            {
+                turn = turn with { Reply = $"{turn.Reply}\n\nOu escreva *repetir* para pedir o mesmo da última vez." };
+            }
+        }
 
         if (turn is null)
         {
@@ -146,6 +162,26 @@ public sealed class ZestSalesService(
             sold.Sum(order => order.TotalInCents),
             await knowledge.CountAsync(entry => entry.EstablishmentId == establishmentId && entry.IsActive, cancellationToken),
             await conversations.CountAsync(conversation => conversation.EstablishmentId == establishmentId && conversation.SalesState != null && conversation.LastMessageAt >= clock.UtcNow.Add(-SaleTimeout), cancellationToken));
+    }
+
+    private async Task<IReadOnlyList<PastLine>> LastOrderLinesAsync(Guid establishmentId, string phone, CancellationToken cancellationToken)
+    {
+        var key = Domain.Common.PhoneNumber.Key(phone);
+        var recent = await orders.ListAsync(
+            order => order.EstablishmentId == establishmentId && order.CustomerPhoneKey == key && order.Status != OrderStatus.Cancelled,
+            order => order.CreatedAt,
+            cancellationToken,
+            descending: true,
+            take: 1);
+
+        if (recent.Count == 0 || await orderRepository.GetByIdAsync(recent[0].Id, cancellationToken) is not { } last)
+        {
+            return [];
+        }
+
+        return last.Items
+            .Select(item => new PastLine(item.MenuItemId, item.Name, item.Quantity, item.Options.Select(option => (option.GroupName, option.Name)).ToList()))
+            .ToList();
     }
 
     private async Task<SalesTurn?> RunTurnAsync(Establishment establishment, SalesState state, string message, string? customerName, CancellationToken cancellationToken, string? phone = null)
@@ -237,14 +273,15 @@ public sealed class ZestSalesService(
         }
 
         var order = created.Value;
+        var saved = order.DiscountInCents > 0 ? $"\nVocê economizou {ZestSalesFlow.Money(order.DiscountInCents)} com seu cashback 🎉" : string.Empty;
         var scheduled = order.ScheduledFor is { } at
             ? $"\nA loja está fechada agora: seu pedido ficou *agendado para {ScheduleText(establishment, at)}* e você recebe a confirmação quando ela abrir."
             : string.Empty;
-        var confirmation = $"Pedido *{order.Code}* recebido! Total: {ZestSalesFlow.Money(order.TotalInCents)}.{scheduled}\nAcompanhe: {urls.TrackingUrl(order.Code)}";
+        var confirmation = $"Pedido *{order.Code}* recebido! Total: {ZestSalesFlow.Money(order.TotalInCents)}.{saved}{scheduled}\nAcompanhe: {urls.TrackingUrl(order.Code)}";
 
         if (state.Payment == "Screen")
         {
-            return new ZestSaleResult(new SalesState(), new ZestSaleReply($"Pedido *{order.Code}* recebido! Total: {ZestSalesFlow.Money(order.TotalInCents)}.\nPague com cartão ou Pix e acompanhe aqui:\n{urls.TrackingUrl(order.Code)}"));
+            return new ZestSaleResult(new SalesState(), new ZestSaleReply($"Pedido *{order.Code}* recebido! Total: {ZestSalesFlow.Money(order.TotalInCents)}.{saved}\nPague com cartão ou Pix e acompanhe aqui:\n{urls.TrackingUrl(order.Code)}"));
         }
 
         if (state.Payment == "Checkout")

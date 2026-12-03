@@ -21,6 +21,8 @@ public sealed class OrderService(
     OrderNotifier notifier,
     Marketing.CouponService couponService,
     Marketing.CartDraftService cartDrafts,
+    Marketing.CashbackService cashback,
+    DeliveryEstimateService estimates,
     IOrderEvents events,
     IUnitOfWork unitOfWork,
     IClock clock)
@@ -186,10 +188,12 @@ public sealed class OrderService(
             }
 
             Domain.Marketing.Coupon? redeemed = null;
+            var couponDiscount = 0L;
+            var reasons = new List<string>();
 
             if (!string.IsNullOrWhiteSpace(request.CouponCode) && !IsStaff(channel))
             {
-                var resolved = await couponService.ResolveAsync(establishment.Id, request.CouponCode, order.SubtotalInCents, cancellationToken);
+                var resolved = await couponService.ResolveAsync(establishment.Id, request.CouponCode, order.SubtotalInCents, cancellationToken, request.CustomerPhone);
 
                 if (resolved.IsFailure)
                 {
@@ -197,7 +201,44 @@ public sealed class OrderService(
                 }
 
                 redeemed = resolved.Value.Coupon;
-                order.ApplyDiscount(resolved.Value.DiscountInCents, $"Cupom {redeemed.Code}", now);
+                couponDiscount = resolved.Value.DiscountInCents;
+                reasons.Add($"Cupom {redeemed.Code}");
+
+                if (redeemed.Kind == Domain.Marketing.CouponKind.FreeDelivery)
+                {
+                    if (order.FulfillmentType != FulfillmentType.Delivery)
+                    {
+                        return Result<OrderTrackingDto>.Failure(AppErrors.Validation("Este cupom é de entrega grátis e vale só para entrega."));
+                    }
+
+                    order.WaiveDeliveryFee(now);
+                }
+            }
+
+            // A WhatsApp sale proves the phone, so the balance is used by itself; on the menu only with the confirmed code.
+            var cashbackUsed = 0L;
+            var phoneProven = channel == OrderChannel.WhatsApp;
+
+            if (!IsStaff(channel) && (phoneProven || !string.IsNullOrWhiteSpace(request.CashbackToken)))
+            {
+                var spent = await cashback.SpendAsync(order, request.CashbackToken, phoneProven, couponDiscount, cancellationToken);
+
+                if (spent.IsFailure)
+                {
+                    return Result<OrderTrackingDto>.Failure(spent.Error);
+                }
+
+                cashbackUsed = spent.Value;
+
+                if (cashbackUsed > 0)
+                {
+                    reasons.Add("cashback");
+                }
+            }
+
+            if (couponDiscount + cashbackUsed > 0)
+            {
+                order.ApplyDiscount(couponDiscount + cashbackUsed, string.Join(" + ", reasons), now);
             }
 
             await unitOfWork.ExecuteInTransactionAsync(async token =>
@@ -250,7 +291,16 @@ public sealed class OrderService(
 
         // A tela do cliente segue as cores que o dono escolheu para a loja.
         var store = await establishments.GetByIdAsync(order.EstablishmentId, cancellationToken);
-        return OrderTrackingDto.From(order) with { StorePrimaryColor = store?.PrimaryColor, StoreSecondaryColor = store?.SecondaryColor };
+        var open = order.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled) && order.ScheduledFor is null;
+        var estimate = open && store is not null ? await estimates.ForAsync(store, order.FulfillmentType, order.DeliveryDistrict, cancellationToken) : null;
+
+        return OrderTrackingDto.From(order) with
+        {
+            StorePrimaryColor = store?.PrimaryColor,
+            StoreSecondaryColor = store?.SecondaryColor,
+            EstimateMinMinutes = estimate?.MinMinutes,
+            EstimateMaxMinutes = estimate?.MaxMinutes
+        };
     }
 
     public async Task<Result<IReadOnlyList<OrderDto>>> ListAsync(

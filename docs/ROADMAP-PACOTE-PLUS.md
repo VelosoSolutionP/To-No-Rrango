@@ -23,14 +23,14 @@ Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]*
 
 ## 2. Funcionalidades novas, por onda
 
-### Onda 1: vender mais e recomprar (maior ganho, menor risco)
-- **Pedir de novo** em 1 toque (cardápio e WhatsApp: "o mesmo de sempre?").
-- **Cupom** (percentual ou valor, pedido mínimo, validade, limite de uso): **FEITO e publicado em 2026-12-02** (painel Cadastros > Cupons e campo no carrinho). Faltam frete grátis e primeira compra.
+### Onda 1: vender mais e recomprar (CONCLUÍDA em 2026-12-03)
+- **Pedir de novo** em 1 toque (cardápio e WhatsApp "repetir"): **FEITO**.
+- **Cupom** (percentual ou valor, pedido mínimo, validade, limite de uso): **FEITO e publicado em 2026-12-02** (painel Cadastros > Cupons e campo no carrinho). Frete grátis e primeira compra: **FEITO**.
 - **Recuperação de venda perdida:** Pix/online não pago, carrinho abandonado, conversa parada no meio (junto com a resposta automática) e cliente sumido com cupom (desligado até a loja ligar). **FEITO em 2026-12-03.**
-- **Fidelidade com cashback** simples: % do pedido volta como saldo na própria loja [assumido: 3% padrão, loja altera].
+- **Fidelidade com cashback**: **FEITO**. Desligado até a loja ligar; 3% padrão; uso no cardápio exige código no WhatsApp.
 - **Linha do tempo do pedido** para o cliente: recebido, pago, em preparo, pronto (com foto), saiu, entregue. Usa o `OrderStatusHistory` que já existe.
 - ~~PWA~~ descartado pelo dono: o app será em Flutter, consumindo a mesma API.
-- **Estimativa de tempo** calculada pelo histórico real da loja.
+- **Estimativa de tempo** pelo histórico real da loja: **FEITO**.
 
 ### Onda 2: cozinha em tempo real
 - **Tela de cozinha em tela cheia** (KDS): cartões por pedido, cor por atraso, som ao chegar, botão grande "pronto", tempo por etapa, filtro cozinha/bar/chapa.

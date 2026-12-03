@@ -12,7 +12,8 @@ public sealed record CreateOrderRequest(
     DeliveryAddressRequest? DeliveryAddress,
     IReadOnlyList<CreateOrderItemRequest> Items,
     string? TableLabel = null,
-    string? CouponCode = null);
+    string? CouponCode = null,
+    string? CashbackToken = null);
 
 public sealed record DeliveryAddressRequest(
     string Street,
@@ -146,7 +147,9 @@ public sealed record OrderTrackingDto(
     bool HasDeliveryIssue = false,
     string? StorePrimaryColor = null,
     string? StoreSecondaryColor = null,
-    Guid? ReadyPhotoId = null)
+    Guid? ReadyPhotoId = null,
+    int? EstimateMinMinutes = null,
+    int? EstimateMaxMinutes = null)
 {
     public static OrderTrackingDto From(Order order) => new(
         order.Code,

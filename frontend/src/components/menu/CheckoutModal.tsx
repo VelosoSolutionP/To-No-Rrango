@@ -11,6 +11,7 @@ import type {
   FulfillmentType,
   OrderTracking,
   PaymentMethod,
+  TimeEstimate,
 } from "@/lib/types";
 
 interface CheckoutModalProps {
@@ -78,13 +79,51 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
   const [zoneFee, setZoneFee] = useState<number | null>(null);
   const [zoneError, setZoneError] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState("");
-  const [coupon, setCoupon] = useState<{ code: string; discountInCents: number } | null>(null);
+  const [coupon, setCoupon] = useState<{ code: string; discountInCents: number; freeDelivery: boolean; label: string } | null>(null);
+  const [cashback, setCashback] = useState<{ isEnabled: boolean; percent: number } | null>(null);
+  const [cashbackStep, setCashbackStep] = useState<"idle" | "code">("idle");
+  const [cashbackCode, setCashbackCode] = useState("");
+  const [cashbackPass, setCashbackPass] = useState<{ token: string; balanceInCents: number; phone: string } | null>(null);
+  const [cashbackMessage, setCashbackMessage] = useState<string | null>(null);
+  const [estimates, setEstimates] = useState<{ delivery: TimeEstimate | null; pickup: TimeEstimate | null } | null>(null);
   const [couponMessage, setCouponMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setIdempotencyKey(crypto.randomUUID());
     api.getCheckoutOptions(establishment.slug).then(setOptions).catch(() => setOptions(null));
+    api.getCashbackProgram(establishment.slug).then(setCashback).catch(() => setCashback(null));
   }, [establishment.slug]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      api.getEstimate(establishment.slug, address.district.trim() || undefined).then(setEstimates).catch(() => setEstimates(null));
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [establishment.slug, address.district]);
+
+  async function askCashbackCode() {
+    setCashbackMessage(null);
+    try {
+      await api.requestCashbackCode(establishment.slug, customerPhone.trim());
+      setCashbackStep("code");
+      setCashbackMessage("Se este número tiver saldo, o código chega no WhatsApp em instantes.");
+    } catch (reason) {
+      setCashbackMessage(reason instanceof Error ? reason.message : "Não foi possível pedir o código.");
+    }
+  }
+
+  async function confirmCashbackCode() {
+    setCashbackMessage(null);
+    try {
+      const pass = await api.verifyCashbackCode(establishment.slug, customerPhone.trim(), cashbackCode.trim());
+      setCashbackPass({ ...pass, phone: customerPhone.trim() });
+      setCashbackStep("idle");
+      setCashbackCode("");
+    } catch (reason) {
+      setCashbackMessage(reason instanceof Error ? reason.message : "Código não confirmado.");
+    }
+  }
 
   async function fillFromCep(value: string) {
     if (value.replace(/\D/g, "").length !== 8) {
@@ -137,8 +176,15 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
   async function applyCoupon() {
     setCouponMessage(null);
     try {
-      const checked = await api.checkCoupon(establishment.slug, couponInput.trim(), subtotal);
-      setCoupon({ code: checked.code, discountInCents: checked.discountInCents });
+      const checked = await api.checkCoupon(establishment.slug, couponInput.trim(), subtotal, customerPhone.trim() || undefined);
+
+      if (checked.freeDelivery && fulfillmentType !== "Delivery") {
+        setCoupon(null);
+        setCouponMessage("Este cupom é de entrega grátis e vale só para entrega.");
+        return;
+      }
+
+      setCoupon({ code: checked.code, discountInCents: checked.discountInCents, freeDelivery: checked.freeDelivery, label: checked.label });
       setCouponInput(checked.code);
     } catch (reason) {
       setCoupon(null);
@@ -162,9 +208,15 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
   }
 
   const subtotal = cartSubtotal(lines);
-  const deliveryFee = fulfillmentType === "Delivery" ? (zoneFee ?? (options?.hasDeliveryZones ? 0 : establishment.deliveryFeeInCents)) : 0;
+  const freeDelivery = Boolean(coupon?.freeDelivery) && fulfillmentType === "Delivery";
+  const fullDeliveryFee = fulfillmentType === "Delivery" ? (zoneFee ?? (options?.hasDeliveryZones ? 0 : establishment.deliveryFeeInCents)) : 0;
   const discount = coupon ? Math.min(coupon.discountInCents, subtotal) : 0;
-  const total = subtotal - discount + deliveryFee;
+  const deliveryFee = freeDelivery ? 0 : fullDeliveryFee;
+  // Trocar o telefone invalida o saldo confirmado. Sempre sobra ao menos R$ 1,00 para pagar.
+  const pass = cashbackPass && cashbackPass.phone === customerPhone.trim() ? cashbackPass : null;
+  const cashbackUse = pass ? Math.max(0, Math.min(pass.balanceInCents, subtotal - discount - 100)) : 0;
+  const total = subtotal - discount - cashbackUse + deliveryFee;
+  const estimate = fulfillmentType === "Delivery" ? estimates?.delivery : fulfillmentType === "Pickup" ? estimates?.pickup : null;
   const belowMinimum = subtotal < establishment.minimumOrderInCents;
 
   const fulfillmentOptions = useMemo(() => {
@@ -215,7 +267,8 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
       tableLabel: tableLabel ?? undefined,
       notes: notes.trim() || null,
       idempotencyKey: idempotencyKey || null,
-      couponCode: coupon?.code ?? null,
+      couponCode: coupon && (!coupon.freeDelivery || fulfillmentType === "Delivery") ? coupon.code : null,
+      cashbackToken: cashbackUse > 0 ? pass?.token : null,
       deliveryAddress:
         fulfillmentType === "Delivery"
           ? {
@@ -458,6 +511,18 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
                 <strong>- {formatBRL(discount)}</strong>
               </div>
             ) : null}
+            {cashbackUse > 0 ? (
+              <div className="summary-row">
+                <span>Seu cashback</span>
+                <strong>- {formatBRL(cashbackUse)}</strong>
+              </div>
+            ) : null}
+            {freeDelivery ? (
+              <div className="summary-row">
+                <span>Entrega</span>
+                <strong>grátis</strong>
+              </div>
+            ) : null}
             {deliveryFee > 0 ? (
               <div className="summary-row">
                 <span>Entrega</span>
@@ -479,8 +544,31 @@ export function CheckoutModal({ establishment, lines, onClose, onSuccess, tableL
             />
             <button className="button secondary" disabled={!couponInput.trim()} onClick={applyCoupon} type="button">Aplicar</button>
           </div>
-          {coupon ? <p className="muted">Cupom aplicado: você economiza {formatBRL(discount)}.</p> : null}
+          {coupon ? (
+            <p className="muted">{coupon.label} aplicado: {coupon.freeDelivery ? "a entrega sai grátis." : `você economiza ${formatBRL(discount)}.`}</p>
+          ) : null}
           {couponMessage ? <p className="form-error">{couponMessage}</p> : null}
+
+          {cashback?.isEnabled ? (
+            <div className="cashback-box">
+              <p className="muted">💰 Este pedido devolve {cashback.percent}% em saldo para o próximo.</p>
+              {pass ? (
+                <p className="muted">Saldo confirmado: {formatBRL(pass.balanceInCents)}. Usando {formatBRL(cashbackUse)} neste pedido.</p>
+              ) : cashbackStep === "code" ? (
+                <div className="coupon-box">
+                  <input aria-label="Código do cashback" inputMode="numeric" maxLength={6} onChange={(event) => setCashbackCode(event.target.value)} placeholder="Código de 6 números" value={cashbackCode} />
+                  <button className="button secondary" disabled={cashbackCode.trim().length !== 6} onClick={confirmCashbackCode} type="button">Confirmar</button>
+                </div>
+              ) : (
+                <button className="button secondary" disabled={customerPhone.replace(/\D/g, "").length < 10} onClick={askCashbackCode} type="button">Usar meu saldo</button>
+              )}
+              {cashbackMessage ? <p className="muted">{cashbackMessage}</p> : null}
+            </div>
+          ) : null}
+
+          {estimate ? (
+            <p className="muted">🕒 Previsão {fulfillmentType === "Delivery" ? "de entrega" : "para retirar"}: {estimate.minMinutes} a {estimate.maxMinutes} min.</p>
+          ) : null}
 
           {zoneError && fulfillmentType === "Delivery" ? <p className="form-error">{zoneError}</p> : null}
           {error ? <p className="form-error">{error}</p> : null}

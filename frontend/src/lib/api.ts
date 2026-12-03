@@ -1,4 +1,4 @@
-import type {
+import type { TimeEstimate,
   CepData,
   CheckoutOptions,
   CreateOrderRequest,
@@ -78,9 +78,27 @@ export const api = {
     return apiFetch(`/api/public/cart-drafts/${encodeURIComponent(id)}`, { cache: "no-store" });
   },
 
-  checkCoupon(slug: string, code: string, subtotalInCents: number): Promise<{ code: string; discountInCents: number; label: string }> {
+  checkCoupon(slug: string, code: string, subtotalInCents: number, phone?: string): Promise<{ code: string; discountInCents: number; label: string; freeDelivery: boolean }> {
     const query = new URLSearchParams({ code, subtotalInCents: String(subtotalInCents) });
+    if (phone) query.set("phone", phone);
     return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/coupon?${query}`, { cache: "no-store" });
+  },
+
+  getCashbackProgram(slug: string): Promise<{ isEnabled: boolean; percent: number }> {
+    return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/cashback`, { cache: "no-store" });
+  },
+
+  requestCashbackCode(slug: string, phone: string): Promise<boolean> {
+    return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/cashback/code`, { method: "POST", body: JSON.stringify({ phone }) });
+  },
+
+  verifyCashbackCode(slug: string, phone: string, code: string): Promise<{ token: string; balanceInCents: number }> {
+    return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/cashback/verify`, { method: "POST", body: JSON.stringify({ phone, code }) });
+  },
+
+  getEstimate(slug: string, district?: string): Promise<{ delivery: TimeEstimate | null; pickup: TimeEstimate | null }> {
+    const query = district ? `?${new URLSearchParams({ district })}` : "";
+    return apiFetch(`/api/public/establishments/${encodeURIComponent(slug)}/estimate${query}`, { cache: "no-store" });
   },
 
   getDeliveryQuote(slug: string, district: string): Promise<{ feeInCents: number; estimatedMinutes: number | null }> {

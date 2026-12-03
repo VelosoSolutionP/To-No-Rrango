@@ -349,3 +349,44 @@ public sealed class WinBackContactConfiguration : IEntityTypeConfiguration<ToNoR
         builder.HasIndex(item => item.TenantId);
     }
 }
+
+public sealed class CashbackSettingsConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.CashbackSettings>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.CashbackSettings> builder)
+    {
+        builder.ToTable("cashback_settings", "marketing");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.HasIndex(item => item.EstablishmentId).IsUnique();
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
+public sealed class CashbackAccountConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.CashbackAccount>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.CashbackAccount> builder)
+    {
+        builder.ToTable("cashback_accounts", "marketing");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.Property(item => item.PhoneKey).HasMaxLength(20).IsRequired();
+        builder.Property(item => item.CodeHash).HasMaxLength(64);
+        builder.Property(item => item.TokenHash).HasMaxLength(64);
+        builder.Property<uint>("xmin").IsRowVersion();
+        builder.HasIndex(item => new { item.EstablishmentId, item.PhoneKey }).IsUnique();
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
+public sealed class CashbackEntryConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.CashbackEntry>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.CashbackEntry> builder)
+    {
+        builder.ToTable("cashback_entries", "marketing");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.HasIndex(item => new { item.OrderId, item.Kind }).IsUnique();
+        builder.HasIndex(item => item.AccountId);
+        builder.HasIndex(item => item.TenantId);
+    }
+}

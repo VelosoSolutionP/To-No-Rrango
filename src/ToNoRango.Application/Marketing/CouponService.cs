@@ -14,7 +14,8 @@ public sealed record CouponRequest(
     long MinimumOrderInCents = 0,
     int? MaxUses = null,
     DateTimeOffset? ValidUntil = null,
-    bool IsActive = true);
+    bool IsActive = true,
+    bool FirstOrderOnly = false);
 
 public sealed record CouponDto(
     Guid Id,
@@ -26,19 +27,21 @@ public sealed record CouponDto(
     int? MaxUses,
     int UsedCount,
     DateTimeOffset? ValidUntil,
-    bool IsActive)
+    bool IsActive,
+    bool FirstOrderOnly)
 {
     public static CouponDto From(Coupon coupon) => new(
         coupon.Id, coupon.Code, coupon.Description, coupon.Kind, coupon.Value, coupon.MinimumOrderInCents,
-        coupon.MaxUses, coupon.UsedCount, coupon.ValidUntil, coupon.IsActive);
+        coupon.MaxUses, coupon.UsedCount, coupon.ValidUntil, coupon.IsActive, coupon.FirstOrderOnly);
 }
 
 /// <summary>What the customer sees when trying a code in the cart.</summary>
-public sealed record CouponCheckDto(string Code, long DiscountInCents, string Label);
+public sealed record CouponCheckDto(string Code, long DiscountInCents, string Label, bool FreeDelivery = false);
 
 public sealed class CouponService(
     IRepository<Coupon> coupons,
     IEstablishmentRepository establishments,
+    IRepository<Domain.Orders.Order> orders,
     IUnitOfWork unitOfWork,
     IClock clock)
 {
@@ -87,6 +90,7 @@ public sealed class CouponService(
             }
 
             coupon.SetActive(request.IsActive);
+            coupon.SetFirstOrderOnly(request.FirstOrderOnly);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return CouponDto.From(coupon);
         });
@@ -107,7 +111,7 @@ public sealed class CouponService(
 
     /// <summary>Finds and validates a code for a cart. Used by the cart preview and, again, when the order is created.</summary>
     public async Task<Result<(Coupon Coupon, long DiscountInCents)>> ResolveAsync(
-        Guid establishmentId, string? code, long subtotalInCents, CancellationToken cancellationToken)
+        Guid establishmentId, string? code, long subtotalInCents, CancellationToken cancellationToken, string? phone = null)
     {
         var normalized = Coupon.NormalizeCode(code);
         var coupon = normalized.Length == 0
@@ -124,10 +128,22 @@ public sealed class CouponService(
             return Result<(Coupon, long)>.Failure(AppErrors.Validation(reason));
         }
 
+        if (coupon.FirstOrderOnly && Domain.Common.PhoneNumber.Digits(phone).Length >= 10)
+        {
+            var key = Domain.Common.PhoneNumber.Key(phone);
+
+            if (await orders.AnyAsync(
+                    order => order.EstablishmentId == establishmentId && order.CustomerPhoneKey == key && order.Status != Domain.Orders.OrderStatus.Cancelled,
+                    cancellationToken))
+            {
+                return Result<(Coupon, long)>.Failure(AppErrors.Validation("Este cupom vale só na primeira compra."));
+            }
+        }
+
         return (coupon, coupon.DiscountFor(subtotalInCents));
     }
 
-    public async Task<Result<CouponCheckDto>> CheckAsync(string slug, string? code, long subtotalInCents, CancellationToken cancellationToken)
+    public async Task<Result<CouponCheckDto>> CheckAsync(string slug, string? code, long subtotalInCents, CancellationToken cancellationToken, string? phone = null)
     {
         var establishment = await establishments.GetBySlugAsync(slug, cancellationToken);
 
@@ -136,10 +152,14 @@ public sealed class CouponService(
             return Result<CouponCheckDto>.Failure(AppErrors.NotFound("establishment.not_found", "Estabelecimento não encontrado."));
         }
 
-        var resolved = await ResolveAsync(establishment.Id, code, subtotalInCents, cancellationToken);
+        var resolved = await ResolveAsync(establishment.Id, code, subtotalInCents, cancellationToken, phone);
 
         return resolved.IsFailure
             ? Result<CouponCheckDto>.Failure(resolved.Error)
-            : new CouponCheckDto(resolved.Value.Coupon.Code, resolved.Value.DiscountInCents, $"Cupom {resolved.Value.Coupon.Code}");
+            : new CouponCheckDto(
+                resolved.Value.Coupon.Code,
+                resolved.Value.DiscountInCents,
+                $"Cupom {resolved.Value.Coupon.Code}{(resolved.Value.Coupon.FirstOrderOnly ? " (primeira compra)" : string.Empty)}",
+                resolved.Value.Coupon.Kind == CouponKind.FreeDelivery);
     }
 }

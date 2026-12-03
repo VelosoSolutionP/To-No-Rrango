@@ -26,7 +26,8 @@ public sealed class OrderLifecycle(
     IRepository<FinancialEntry> entries,
     OrderNotifier notifier,
     IClock clock,
-    IDeliveryDispatcher? dispatcher = null)
+    IDeliveryDispatcher? dispatcher = null,
+    Marketing.CashbackService? cashback = null)
 {
     public async Task ChangeStatusAsync(
         Order order,
@@ -62,6 +63,16 @@ public sealed class OrderLifecycle(
         }
 
         await notifier.NotifyStatusAsync(order, cancellationToken);
+
+        if (cashback is not null && target == OrderStatus.Delivered)
+        {
+            await cashback.OnDeliveredAsync(order, cancellationToken);
+        }
+
+        if (cashback is not null && target == OrderStatus.Cancelled)
+        {
+            await cashback.OnUndoneAsync(order, cancellationToken);
+        }
     }
 
     public async Task MarkPaidAsync(Order order, CancellationToken cancellationToken)
@@ -109,6 +120,11 @@ public sealed class OrderLifecycle(
     public async Task MarkRefundedAsync(Order order, CancellationToken cancellationToken)
     {
         order.SetPaymentStatus(PaymentStatus.Refunded, clock.UtcNow);
+
+        if (cashback is not null)
+        {
+            await cashback.OnUndoneAsync(order, cancellationToken);
+        }
 
         var entry = await entries.FirstOrDefaultAsync(
             item => item.Source == FinancialSource.Order && item.SourceId == order.Id,

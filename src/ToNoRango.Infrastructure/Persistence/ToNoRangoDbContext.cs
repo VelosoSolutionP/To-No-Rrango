@@ -114,6 +114,9 @@ public sealed class ToNoRangoDbContext : DbContext
         ApplyTenantFilter<ToNoRango.Domain.Marketing.CartDraft>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Marketing.WinBackSettings>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Marketing.WinBackContact>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Marketing.CashbackSettings>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Marketing.CashbackAccount>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Marketing.CashbackEntry>(modelBuilder);
         ApplyTenantFilter<KnowledgeGap>(modelBuilder);
         ApplyTenantFilter<FiscalNumberGap>(modelBuilder);
         ApplyTenantFilter<FiscalAuditEntry>(modelBuilder);

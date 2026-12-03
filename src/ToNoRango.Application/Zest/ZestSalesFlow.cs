@@ -120,6 +120,8 @@ public interface ISalesLookups
     Task<(long? FeeInCents, string? Error)> QuoteAsync(string district, CancellationToken cancellationToken);
 }
 
+public sealed record PastLine(Guid ItemId, string Name, int Quantity, IReadOnlyList<(string Group, string Name)> Options);
+
 public sealed record SalesTurn(SalesState State, string Reply, bool Checkout = false, bool Unrecognized = false);
 
 /// <summary>
@@ -256,6 +258,66 @@ public static class ZestSalesFlow
         SalesStep.Confirm => "Posso *confirmar* o pedido ou quer *alterar* algo?",
         _ => string.Empty
     };
+
+    /// <summary>"The usual": asking for the last order again.</summary>
+    public static bool WantsRepeat(string message)
+    {
+        var text = ZestBrain.Normalize(message).Trim();
+        return text is "repetir" or "repete" or "o mesmo" or "mesmo pedido" or "o de sempre" or "o mesmo de sempre" or "o mesmo de novo" or "de novo"
+            || HasAny(text, "pedir de novo", "repetir pedido", "repetir o pedido", "repete o pedido", "mesmo de sempre", "o de sempre", "mesmo da ultima vez");
+    }
+
+    /// <summary>Puts the last order back in the cart with today's menu and prices. Anything gone from the menu is left out.</summary>
+    public static SalesTurn? Repeat(SalesState state, IReadOnlyList<PastLine> last, SalesCatalog catalog)
+    {
+        var menu = AllItems(catalog).Where(item => item.IsAvailable).GroupBy(item => item.Id).ToDictionary(group => group.Key, group => group.First());
+        var missing = new List<string>();
+        var lines = new List<SalesLine>();
+
+        foreach (var past in last)
+        {
+            if (!menu.TryGetValue(past.ItemId, out var item))
+            {
+                missing.Add(past.Name);
+                continue;
+            }
+
+            var chosen = past.Options
+                .Select(wanted => item.Groups.Where(group => group.Name == wanted.Group).SelectMany(group => group.Options)
+                    .FirstOrDefault(option => option.Name == wanted.Name && option.IsAvailable))
+                .ToList();
+
+            // An item whose choices changed is not guessed: the customer picks it again.
+            if (chosen.Any(option => option is null)
+                || item.Groups.Any(group => chosen.Count(option => group.Options.Contains(option!)) < group.Min))
+            {
+                missing.Add(past.Name);
+                continue;
+            }
+
+            lines.Add(new SalesLine
+            {
+                ItemId = item.Id,
+                Name = item.Name,
+                UnitPriceInCents = item.PriceInCents + chosen.Sum(option => option!.PriceInCents),
+                Quantity = Math.Clamp(past.Quantity, 1, 99),
+                OptionIds = chosen.Select(option => option!.Id).ToList(),
+                OptionsLabel = chosen.Count == 0 ? null : string.Join(", ", chosen.Select(option => option!.Name))
+            });
+        }
+
+        if (lines.Count == 0)
+        {
+            return null;
+        }
+
+        ClearPending(state);
+        state.Cart = lines;
+        state.Step = SalesStep.CartReview;
+        var note = missing.Count == 0 ? string.Empty : $"\nFicou de fora porque mudou no cardápio: {string.Join(", ", missing)}.";
+
+        return Reply(state, $"Separei o seu último pedido, com os preços de hoje 😊\n\n{CartText(state)}{note}\n\n*1* Adicionar mais itens\n*2* Finalizar pedido");
+    }
 
     public static string CartText(SalesState state)
     {

@@ -6,7 +6,8 @@ namespace ToNoRango.Domain.Marketing;
 public enum CouponKind
 {
     Percent = 1,
-    Fixed = 2
+    Fixed = 2,
+    FreeDelivery = 3
 }
 
 /// <summary>
@@ -28,6 +29,7 @@ public sealed class Coupon : AggregateRoot
     public int UsedCount { get; private set; }
     public DateTimeOffset? ValidUntil { get; private set; }
     public bool IsActive { get; private set; } = true;
+    public bool FirstOrderOnly { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     private Coupon() { }
@@ -68,6 +70,12 @@ public sealed class Coupon : AggregateRoot
             throw new ArgumentException("Pedido mínimo e limite de usos devem ser positivos.");
         }
 
+        // Free delivery has no number of its own: it is worth the fee of each order.
+        if (kind == CouponKind.FreeDelivery)
+        {
+            value = 0;
+        }
+
         Code = normalized;
         Description = string.IsNullOrWhiteSpace(description) ? null : Ensure.MaxLength(description.Trim(), 120, nameof(description));
         Kind = kind;
@@ -78,6 +86,8 @@ public sealed class Coupon : AggregateRoot
     }
 
     public void SetActive(bool active) => IsActive = active;
+
+    public void SetFirstOrderOnly(bool value) => FirstOrderOnly = value;
 
     /// <summary>Why the code cannot be used now, or null when it can.</summary>
     public string? CheckUsable(long subtotalInCents, DateTimeOffset now)
@@ -107,7 +117,12 @@ public sealed class Coupon : AggregateRoot
 
     public long DiscountFor(long subtotalInCents)
     {
-        var raw = Kind == CouponKind.Percent ? subtotalInCents * Value / 100 : Value;
+        var raw = Kind switch
+        {
+            CouponKind.Percent => subtotalInCents * Value / 100,
+            CouponKind.Fixed => Value,
+            _ => 0
+        };
         return Math.Clamp(raw, 0, subtotalInCents);
     }
 

@@ -11,7 +11,7 @@ import {
   type CartLine,
   type CartOption,
 } from "@/lib/cart";
-import type { CheckoutOptions, MenuCategory, MenuItem, OrderTracking, PublicMenu } from "@/lib/types";
+import type { TimeEstimate, CheckoutOptions, MenuCategory, MenuItem, OrderTracking, PublicMenu } from "@/lib/types";
 import { CartDrawer } from "./CartDrawer";
 import { CheckoutModal } from "./CheckoutModal";
 import { ItemModal } from "./ItemModal";
@@ -79,6 +79,8 @@ export function MenuClient({ menu }: MenuClientProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<OrderTracking | null>(null);
   const [options, setOptions] = useState<CheckoutOptions | null>(null);
+  const [estimates, setEstimates] = useState<{ delivery: TimeEstimate | null; pickup: TimeEstimate | null } | null>(null);
+  const [cashbackPercent, setCashbackPercent] = useState(0);
   const [lastOrder, setLastOrder] = useState<SavedLine[]>([]);
 
   const count = cartCount(cart);
@@ -142,6 +144,8 @@ export function MenuClient({ menu }: MenuClientProps) {
 
   useEffect(() => {
     api.getCheckoutOptions(establishment.slug).then(setOptions).catch(() => setOptions(null));
+    api.getEstimate(establishment.slug).then(setEstimates).catch(() => setEstimates(null));
+    api.getCashbackProgram(establishment.slug).then((program) => setCashbackPercent(program.isEnabled ? program.percent : 0)).catch(() => setCashbackPercent(0));
   }, [establishment.slug]);
 
   function addToCart(item: MenuItem, quantity: number, notes: string, options: CartOption[]) {
@@ -307,6 +311,8 @@ export function MenuClient({ menu }: MenuClientProps) {
                 <span>{options?.hasDeliveryZones ? "Entrega com taxa por bairro" : `Entrega ${formatBRL(establishment.deliveryFeeInCents)}`}</span>
               ) : null}
               {establishment.isPickupEnabled ? <span>Retirada grátis</span> : null}
+              {establishment.isDeliveryEnabled && estimates?.delivery ? <span>🕒 {estimates.delivery.minMinutes}-{estimates.delivery.maxMinutes} min</span> : null}
+              {cashbackPercent > 0 ? <span>💰 {cashbackPercent}% de cashback</span> : null}
               {establishment.minimumOrderInCents > 0 ? (
                 <span>Mínimo {formatBRL(establishment.minimumOrderInCents)}</span>
               ) : null}
