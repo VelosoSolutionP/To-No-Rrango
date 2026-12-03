@@ -56,6 +56,8 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("login", context => FixedWindowByIp(context, 10));
     options.AddPolicy("public", context => FixedWindowByIp(context, 60));
+    // The kitchen image is asked every 3 s, and a household may watch from more than one phone.
+    options.AddPolicy("camera", context => FixedWindowByIp(context, 120));
     // ZEST relays every customer from one address, so it gets a larger window.
     options.AddPolicy("zest", context => FixedWindowByIp(context, 1200));
     // Per key, not per address: a partner server calls for many stores from one IP.

@@ -149,7 +149,8 @@ public sealed record OrderTrackingDto(
     string? StoreSecondaryColor = null,
     Guid? ReadyPhotoId = null,
     int? EstimateMinMinutes = null,
-    int? EstimateMaxMinutes = null)
+    int? EstimateMaxMinutes = null,
+    bool KitchenCamera = false)
 {
     public static OrderTrackingDto From(Order order) => new(
         order.Code,

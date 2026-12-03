@@ -150,6 +150,10 @@ export const api = {
     });
   },
 
+  kitchenCameraUrl(code: string): string {
+    return `${API_BASE_URL}/api/public/orders/${encodeURIComponent(code)}/kitchen-camera`;
+  },
+
   orderEventsUrl(code: string): string {
     return `${API_BASE_URL}/api/public/orders/${encodeURIComponent(code)}/events`;
   },

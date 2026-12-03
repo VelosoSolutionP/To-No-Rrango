@@ -25,7 +25,8 @@ public sealed class OrderService(
     DeliveryEstimateService estimates,
     IOrderEvents events,
     IUnitOfWork unitOfWork,
-    IClock clock)
+    IClock clock,
+    KitchenCameraService? camera = null)
 {
     public async Task<Result<OrderTrackingDto>> CreateAsync(
         string slug,
@@ -299,7 +300,8 @@ public sealed class OrderService(
             StorePrimaryColor = store?.PrimaryColor,
             StoreSecondaryColor = store?.SecondaryColor,
             EstimateMinMinutes = estimate?.MinMinutes,
-            EstimateMaxMinutes = estimate?.MaxMinutes
+            EstimateMaxMinutes = estimate?.MaxMinutes,
+            KitchenCamera = camera is not null && await camera.IsOfferedAsync(order, cancellationToken)
         };
     }
 

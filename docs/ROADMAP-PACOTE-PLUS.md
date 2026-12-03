@@ -34,7 +34,8 @@ Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]*
 
 ### Onda 2: cozinha em tempo real (CONCLUÍDA em 2026-12-03: atualiza em 3 s, tela cheia que não apaga, som, pedido novo pisca, atraso ajustável, tempo por etapa, filtro cozinha/chapa/bar, pedidos esquecidos fora da tela)
 - **Tela de cozinha em tela cheia** (KDS): cartões por pedido, cor por atraso, som ao chegar, botão grande "pronto", tempo por etapa, filtro cozinha/bar/chapa.
-- **Foto do pedido pronto** com 1 toque, que vai para a linha do tempo do cliente. [assumido: foto do prato pronto, não câmera ao vivo.] Câmera ao vivo da cozinha exige consentimento da equipe (LGPD), custa banda e expõe a operação; fica como opcional da fase 2, com liga/desliga e sem gravação.
+- **Foto do pedido pronto** com 1 toque, que vai para a linha do tempo do cliente: **FEITO**.
+- **Câmera da cozinha ao vivo** (opcional, para quem quiser): **FEITO em 2026-12-03**. Descrição para o cliente: *"O seu cliente acompanha a cozinha enquanto o pedido dele está em preparo. Só funciona se a loja tiver um aparelho de vídeo que dê para conectar: celular, tablet ou notebook com câmera, ou webcam USB num computador. Câmera de segurança (DVR/IP) não conecta direto."* Imagens a cada 3 s, sem som e sem gravação, desligada até a loja ativar e declarar que avisou a equipe.
 
 ### Onda 3: compras e cotação grátis por IA (todo nicho)
 Fluxo de um botão: **"Cotar o que está acabando"**.

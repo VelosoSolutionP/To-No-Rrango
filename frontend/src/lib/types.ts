@@ -172,6 +172,7 @@ export interface TimeEstimate {
 }
 
 export interface OrderTracking {
+  kitchenCamera?: boolean;
   estimateMinMinutes?: number | null;
   estimateMaxMinutes?: number | null;
   code: string;

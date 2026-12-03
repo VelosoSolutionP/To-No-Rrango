@@ -4892,3 +4892,5 @@ button.store-status { background: none; border: 0; color: inherit; font: inherit
 .promo-form.promo-form input:not([type="checkbox"]), .promo-form.promo-form select { width: 100%; min-width: 0; box-sizing: border-box; }
 .promo-form.promo-form > label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 0.5rem; min-height: 2.4rem; }
 .promo-form.promo-form > button { justify-self: start; min-height: 2.6rem; }
+
+.kitchen-view img { display: block; width: 100%; border-radius: 12px; }

@@ -2597,6 +2597,33 @@ namespace ToNoRango.Infrastructure.Persistence.Migrations
                     b.ToTable("whatsapp_settings", "messaging");
                 });
 
+            modelBuilder.Entity("ToNoRango.Domain.Orders.KitchenCameraSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EstablishmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("TeamInformedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstablishmentId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("kitchen_camera_settings", "orders");
+                });
+
             modelBuilder.Entity("ToNoRango.Domain.Orders.Order", b =>
                 {
                     b.Property<Guid>("Id")

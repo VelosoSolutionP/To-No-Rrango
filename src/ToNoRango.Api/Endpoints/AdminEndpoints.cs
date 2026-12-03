@@ -205,6 +205,27 @@ internal static class AdminEndpoints
         })
         .WithName("AtualizarStatusPedido");
 
+        var kitchenStaff = operations.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager, UserRole.Attendant, UserRole.Kitchen);
+
+        kitchenStaff.MapGet("/establishments/{establishmentId:guid}/kitchen-camera", async (Guid establishmentId, KitchenCameraService service, CancellationToken ct) =>
+            (await service.GetAsync(establishmentId, ct)).ToHttpResult());
+
+        operations.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager).MapPut("/establishments/{establishmentId:guid}/kitchen-camera", async (Guid establishmentId, KitchenCameraRequest request, KitchenCameraService service, CancellationToken ct) =>
+            (await service.SaveAsync(establishmentId, request, ct)).ToHttpResult());
+
+        kitchenStaff.MapPost("/establishments/{establishmentId:guid}/kitchen-camera/frame", async (Guid establishmentId, HttpRequest request, KitchenCameraService service, CancellationToken ct) =>
+        {
+            if (!request.HasFormContentType || (await request.ReadFormAsync(ct)).Files.GetFile("file") is not { Length: <= KitchenCameraRules.MaxFrameBytes } file)
+            {
+                return Results.Problem(title: "camera.invalid_frame", detail: "Imagem da câmera inválida.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            return (await service.PushAsync(establishmentId, buffer.ToArray(), ct)).ToHttpResult();
+        })
+        .DisableAntiforgery();
+
         operations.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager, UserRole.Attendant, UserRole.Kitchen).MapPost("/orders/{orderId:guid}/ready-photo", async (
             Guid orderId,
             HttpRequest request,

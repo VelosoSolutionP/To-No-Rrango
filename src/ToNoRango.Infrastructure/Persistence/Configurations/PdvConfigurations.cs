@@ -307,6 +307,18 @@ public sealed class CouponConfiguration : IEntityTypeConfiguration<ToNoRango.Dom
     }
 }
 
+public sealed class KitchenCameraSettingsConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Orders.KitchenCameraSettings>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Orders.KitchenCameraSettings> builder)
+    {
+        builder.ToTable("kitchen_camera_settings", "orders");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.HasIndex(item => item.EstablishmentId).IsUnique();
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
 public sealed class CartDraftConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.CartDraft>
 {
     public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.CartDraft> builder)

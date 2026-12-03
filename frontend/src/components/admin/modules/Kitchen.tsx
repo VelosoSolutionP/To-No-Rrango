@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { armarSineta, tocarSineta } from "@/lib/sineta";
 import { prepLabels, type AdminOrder, type ItemPrepStatus, type OrderItem, type OrderStatus, type PrepStation } from "@/lib/types";
 import { originLabels, originOf } from "../OrdersBoard";
+import { useAdmin } from "../AdminContext";
+import { KitchenCamera } from "./KitchenCamera";
 
 const columns: Array<{ id: string; status: OrderStatus; title: string; action: string; next: (order: AdminOrder) => OrderStatus }> = [
   { id: "new", status: "Pending", title: "Novos", action: "Aceitar", next: () => "Confirmed" },
@@ -63,13 +65,16 @@ export function Kitchen({
   onAdvance,
   onAdvanceItem,
   onPhoto,
+  canManage = false,
 }: {
+  canManage?: boolean;
   orders: AdminOrder[];
   error: string | null;
   onAdvance: (orderId: string, status: OrderStatus, reason: string | null) => Promise<void>;
   onAdvanceItem?: (orderId: string, itemId: string, status: ItemPrepStatus) => Promise<void>;
   onPhoto?: (orderId: string, file: File) => Promise<void>;
 }) {
+  const { http, establishmentId } = useAdmin();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [station, setStation] = useState<"all" | PrepStation>("all");
@@ -205,6 +210,7 @@ export function Kitchen({
         </div>
       </div>
       {error ? <p className="form-error">{error}</p> : null}
+      {http && establishmentId ? <KitchenCamera canManage={canManage} establishmentId={establishmentId} http={http} /> : null}
       {staleCount > 0 || showStale ? (
         <p className="kitchen-stale">
           {showStale ? `Mostrando só os pedidos abertos há mais de ${STALE_HOURS} h.` : `${staleCount} pedido(s) abertos há mais de ${STALE_HOURS} h ficaram fora da tela. Finalize ou cancele cada um.`}{" "}

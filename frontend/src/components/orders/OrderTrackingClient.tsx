@@ -5,6 +5,7 @@ import { armarSineta, tocarSineta } from "@/lib/sineta";
 import { API_BASE_URL, api, formatBRL, formatDateTime } from "@/lib/api";
 import { prepLabels, type OrderStatus, type OrderTracking } from "@/lib/types";
 import { DeliveryMap } from "./DeliveryMap";
+import { KitchenView } from "./KitchenView";
 import { OrderPaymentPanel } from "./OrderPaymentPanel";
 import { OrderRating } from "./OrderRating";
 import { storeThemeStyle, useStoreTheme } from "@/lib/storeTheme";
@@ -185,6 +186,8 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
       <OrderRating code={order.code} delivered={order.status === "Delivered"} />
 
       <OrderPaymentPanel onPaid={reload} order={order} />
+
+      {order.kitchenCamera ? <KitchenView code={order.code} /> : null}
 
       {order.fulfillmentType === "Delivery" && ["Confirmed", "Preparing", "Ready"].includes(order.status) ? (
         <section className="tracking-card delivery-map-card">

@@ -540,3 +540,14 @@ kbd { display: inline-block; min-width: 26px; padding: 2px 6px; margin: 0 2px; b
 .gtin-lines strong { display: block; font-size: 14px; }
 .gtin-lines small { display: block; color: var(--vx-muted); font-size: 12px; margin-top: 2px; }
 @media (max-width: 560px) { .gtin-lines li { grid-template-columns: 1fr; gap: 6px; } }
+
+.kitchen-camera { padding: 12px 16px; }
+.kitchen-camera summary { cursor: pointer; font-weight: 700; }
+.kitchen-camera p { margin: 8px 0; font-size: 13px; }
+.kitchen-camera-agree { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: 13px; }
+.kitchen-camera-agree input { width: auto; margin-top: 2px; }
+.kitchen-camera-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.kitchen-camera-preview { width: 100%; max-width: 320px; border-radius: 12px; background: #000; }
+/* On the TV the camera keeps sending, but takes almost no room. */
+.kitchen2.is-tv .kitchen-camera p, .kitchen2.is-tv .kitchen-camera-tools { display: none; }
+.kitchen2.is-tv .kitchen-camera-preview { max-width: 140px; }

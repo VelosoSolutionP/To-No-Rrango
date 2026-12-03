@@ -49,6 +49,16 @@ internal static class PublicEndpoints
         .WithName("AcompanharPedido")
         .AllowAnonymous();
 
+        group.MapGet("/orders/{code}/kitchen-camera", async (string code, HttpContext http, KitchenCameraService camera, CancellationToken cancellationToken) =>
+        {
+            var frame = await camera.ViewAsync(code, cancellationToken);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.Headers.XContentTypeOptions = "nosniff";
+            return frame is null ? Results.NoContent() : Results.File(frame, "image/jpeg");
+        })
+        .RequireRateLimiting("camera")
+        .AllowAnonymous();
+
         group.MapGet("/media/{id:guid}", async (Guid id, HttpContext http, ToNoRango.Application.Media.MediaService media, CancellationToken cancellationToken) =>
         {
             var file = await media.GetAsync(id, cancellationToken);

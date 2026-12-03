@@ -667,7 +667,7 @@ export function AdminClient() {
               />
             ) : null}
 
-            {tab === "kitchen" && hasEstablishment ? <Kitchen error={mutationError ?? dataError} onAdvance={updateOrderStatus} onAdvanceItem={http ? advanceItem : undefined} onPhoto={http ? sendReadyPhoto : undefined} orders={orders} /> : null}
+            {tab === "kitchen" && hasEstablishment ? <Kitchen canManage={canManage} error={mutationError ?? dataError} onAdvance={updateOrderStatus} onAdvanceItem={http ? advanceItem : undefined} onPhoto={http ? sendReadyPhoto : undefined} orders={orders} /> : null}
             {tab === "tables" && hasEstablishment && http ? <Pdv canManage={canManage} establishmentId={selectedId} http={http} menu={menu} onChanged={refreshOrders} orders={orders} variant="tables" /> : null}
             {tab === "pdv" && hasEstablishment && http ? <Pdv canManage={canManage} establishmentId={selectedId} http={http} menu={menu} onChanged={refreshOrders} orders={orders} /> : null}
             {tab === "fiscal" && hasEstablishment && http ? (
