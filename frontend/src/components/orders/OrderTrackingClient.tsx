@@ -259,7 +259,7 @@ export function OrderTrackingClient({ code }: OrderTrackingClientProps) {
                 {item.notes ? <p className="muted">“{item.notes}”</p> : null}
                 {item.prepStatus && order.status !== "Cancelled" && order.status !== "Pending" ? (
                   <span className={`prep-chip prep-${item.prepStatus.toLowerCase()}`}>
-                    {item.station === "Bar" ? "Bebida" : "Cozinha"} · {prepLabels[item.station ?? "Kitchen"][item.prepStatus] ?? item.prepStatus}
+                    {item.station === "Bar" ? "Bebida" : item.station === "Grill" ? "Chapa" : "Cozinha"} · {prepLabels[item.station ?? "Kitchen"][item.prepStatus] ?? item.prepStatus}
                   </span>
                 ) : null}
               </div>

@@ -84,6 +84,7 @@ export function CategoryModal({ category, busy, error, onClose, onSave }: Catego
             <select onChange={(event) => setStation(event.target.value as PrepStation)} value={station}>
               <option value="Kitchen">Cozinha (comidas: fila, preparo, finalização)</option>
               <option value="Bar">Bar (bebidas: separação)</option>
+              <option value="Grill">Chapa / grelha (lanches e carnes)</option>
             </select>
           </label>
 

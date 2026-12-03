@@ -32,7 +32,7 @@ Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]*
 - ~~PWA~~ descartado pelo dono: o app será em Flutter, consumindo a mesma API.
 - **Estimativa de tempo** pelo histórico real da loja: **FEITO**.
 
-### Onda 2: cozinha em tempo real
+### Onda 2: cozinha em tempo real (CONCLUÍDA em 2026-12-03: atualiza em 3 s, tela cheia que não apaga, som, pedido novo pisca, atraso ajustável, tempo por etapa, filtro cozinha/chapa/bar, pedidos esquecidos fora da tela)
 - **Tela de cozinha em tela cheia** (KDS): cartões por pedido, cor por atraso, som ao chegar, botão grande "pronto", tempo por etapa, filtro cozinha/bar/chapa.
 - **Foto do pedido pronto** com 1 toque, que vai para a linha do tempo do cliente. [assumido: foto do prato pronto, não câmera ao vivo.] Câmera ao vivo da cozinha exige consentimento da equipe (LGPD), custa banda e expõe a operação; fica como opcional da fase 2, com liga/desliga e sem gravação.
 

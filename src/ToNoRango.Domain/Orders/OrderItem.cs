@@ -50,7 +50,7 @@ public sealed class OrderItem : Entity
     }
 
     public static bool IsStepOf(PrepStation station, ItemPrepStatus status) =>
-        station == PrepStation.Kitchen || status is not (ItemPrepStatus.Queued or ItemPrepStatus.Finishing);
+        station != PrepStation.Bar || status is not (ItemPrepStatus.Queued or ItemPrepStatus.Finishing);
 
     /// <summary>Moves the item forward. Going back is refused, so the customer never sees a step undone.</summary>
     internal void MoveTo(ItemPrepStatus target, DateTimeOffset now)

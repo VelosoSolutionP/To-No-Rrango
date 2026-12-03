@@ -321,7 +321,7 @@ export function AdminClient() {
 
     const interval = window.setInterval(() => {
       void refreshOrders();
-    }, 5000);
+    }, tab === "kitchen" ? 3000 : 5000);
 
     return () => window.clearInterval(interval);
   }, [refreshOrders, selectedId, session, tab]);

@@ -50,7 +50,8 @@ public enum OrderChannel
 public enum PrepStation
 {
     Kitchen = 1,
-    Bar = 2
+    Bar = 2,
+    Grill = 3
 }
 
 /// <summary>

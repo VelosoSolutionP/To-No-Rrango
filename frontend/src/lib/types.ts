@@ -43,7 +43,7 @@ export interface Establishment {
   hoursText?: string | null;
 }
 
-export type PrepStation = "Kitchen" | "Bar";
+export type PrepStation = "Kitchen" | "Bar" | "Grill";
 
 export type ItemPrepStatus = "Received" | "Queued" | "Preparing" | "Finishing" | "Ready" | "Delivered";
 
@@ -368,6 +368,14 @@ export const prepLabels: Record<PrepStation, Partial<Record<ItemPrepStatus, stri
     Queued: "Na fila",
     Preparing: "Em preparação",
     Finishing: "Em finalização",
+    Ready: "Pronto",
+    Delivered: "Entregue",
+  },
+  Grill: {
+    Received: "Recebido",
+    Queued: "Na fila",
+    Preparing: "Na chapa",
+    Finishing: "Montando",
     Ready: "Pronto",
     Delivered: "Entregue",
   },

@@ -77,6 +77,13 @@ public sealed class Onda1Tests
         Assert.Equal(55, estimate.MaxMinutes);
     }
 
+    [Fact]
+    public void TheGrillCooksInStepsLikeTheKitchen()
+    {
+        Assert.True(OrderItem.IsStepOf(PrepStation.Grill, ItemPrepStatus.Queued));
+        Assert.False(OrderItem.IsStepOf(PrepStation.Bar, ItemPrepStatus.Queued));
+    }
+
     [Theory]
     [InlineData("repetir", true)]
     [InlineData("manda o mesmo de sempre", true)]
