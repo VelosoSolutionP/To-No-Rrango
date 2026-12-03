@@ -26,9 +26,10 @@ Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]*
 ### Onda 1: vender mais e recomprar (maior ganho, menor risco)
 - **Pedir de novo** em 1 toque (cardápio e WhatsApp: "o mesmo de sempre?").
 - **Cupom** (percentual ou valor, pedido mínimo, validade, limite de uso): **FEITO e publicado em 2026-12-02** (painel Cadastros > Cupons e campo no carrinho). Faltam frete grátis e primeira compra.
+- **Recuperação de venda perdida:** Pix/online não pago, carrinho abandonado, conversa parada no meio (junto com a resposta automática) e cliente sumido com cupom (desligado até a loja ligar). **FEITO em 2026-12-03.**
 - **Fidelidade com cashback** simples: % do pedido volta como saldo na própria loja [assumido: 3% padrão, loja altera].
 - **Linha do tempo do pedido** para o cliente: recebido, pago, em preparo, pronto (com foto), saiu, entregue. Usa o `OrderStatusHistory` que já existe.
-- **PWA instalável** do cardápio (ícone na tela, aviso de status por notificação).
+- ~~PWA~~ descartado pelo dono: o app será em Flutter, consumindo a mesma API.
 - **Estimativa de tempo** calculada pelo histórico real da loja.
 
 ### Onda 2: cozinha em tempo real

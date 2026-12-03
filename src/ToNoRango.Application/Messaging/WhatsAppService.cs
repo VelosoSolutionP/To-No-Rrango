@@ -153,7 +153,8 @@ public sealed class WhatsAppService(
     IUnitOfWork unitOfWork,
     IClock clock,
     ISpeechToText listener,
-    ITextToSpeech voice)
+    ITextToSpeech voice,
+    IRepository<Domain.Marketing.WinBackContact> offerContacts)
 {
     private static readonly TimeSpan HandoffPause = TimeSpan.FromHours(2);
     private const int LoopWindowSeconds = 60;
@@ -500,6 +501,24 @@ public sealed class WhatsAppService(
 
             messages.Add(new ConversationMessage(tenantId, establishmentId, conversation.Id, MessageDirection.Inbound, MessageAuthor.Customer, text, inbound.ExternalId, now));
             conversation.Touch(text, now);
+
+            // Someone leaving the offers list is honoured even with the bot off. In the middle of a sale the word belongs to the sale.
+            if (conversation.SalesState is null && Domain.Marketing.WinBackRules.IsOptOut(text))
+            {
+                var invited = await offerContacts.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId && item.PhoneKey == key, cancellationToken);
+
+                if (invited is { OptedOutAt: null })
+                {
+                    invited.OptOut(now);
+
+                    if (autoReply)
+                    {
+                        AddReply(conversation, MessageAuthor.Zest, "Pronto! Você não vai mais receber nossas ofertas. Se quiser pedir, é só chamar 😊", now);
+                    }
+
+                    return conversation.IsBotPaused(now);
+                }
+            }
 
             if (autoReply
                 && !conversation.IsBotPaused(now)

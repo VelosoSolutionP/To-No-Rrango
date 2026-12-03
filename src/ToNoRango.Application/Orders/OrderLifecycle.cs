@@ -223,12 +223,12 @@ public sealed class OrderNotifier(
     public Task NotifyAsync(Order order, string text, CancellationToken cancellationToken) =>
         NotifyPhoneAsync(order.TenantId, order.EstablishmentId, order.CustomerPhone, text, cancellationToken);
 
-    public async Task NotifyPhoneAsync(Guid tenantId, Guid establishmentId, string phone, string text, CancellationToken cancellationToken)
+    public async Task<bool> NotifyPhoneAsync(Guid tenantId, Guid establishmentId, string phone, string text, CancellationToken cancellationToken)
     {
         // Counter sales without a phone have nobody to tell.
         if (!sender.IsConfigured || Domain.Common.PhoneNumber.Digits(phone).Length < 10)
         {
-            return;
+            return false;
         }
 
         var current = await settings.FirstOrDefaultAsync(item => item.EstablishmentId == establishmentId, cancellationToken);
@@ -236,11 +236,14 @@ public sealed class OrderNotifier(
         if (current is not { IsReady: true, NotifyOrderStatus: true }
             || !await modules.IsAllowedAsync(tenantId, Modules.WhatsApp, cancellationToken))
         {
-            return;
+            return false;
         }
 
         outbox.Add(new OutboundMessage(tenantId, establishmentId, phone, text, clock.UtcNow));
+        return true;
     }
+
+    public string MenuUrl(string slug) => urls.MenuUrl(slug);
 
     public string ResumeUrl(string slug, Guid draftId) => $"{urls.MenuUrl(slug)}?retomar={draftId}";
 

@@ -2185,6 +2185,68 @@ namespace ToNoRango.Infrastructure.Persistence.Migrations
                     b.ToTable("media_files", "media");
                 });
 
+            modelBuilder.Entity("ToNoRango.Domain.Marketing.WinBackContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EstablishmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("LastSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("OptedOutAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PhoneKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("EstablishmentId", "PhoneKey")
+                        .IsUnique();
+
+                    b.ToTable("winback_contacts", "marketing");
+                });
+
+            modelBuilder.Entity("ToNoRango.Domain.Marketing.WinBackSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CouponId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EstablishmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("InactiveDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstablishmentId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("winback_settings", "marketing");
+                });
+
             modelBuilder.Entity("ToNoRango.Domain.Messaging.Conversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2219,6 +2281,9 @@ namespace ToNoRango.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("RecoveryReminderAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SalesState")
                         .HasMaxLength(512)

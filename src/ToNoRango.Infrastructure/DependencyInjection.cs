@@ -129,6 +129,7 @@ public static class DependencyInjection
         {
             services.AddHostedService<OutboxWorker>();
             services.AddHostedService<LostSaleWorker>();
+            services.AddHostedService<WinBackWorker>();
 
             if (radar.Enabled)
             {

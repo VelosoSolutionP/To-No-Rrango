@@ -172,6 +172,7 @@ public sealed class Conversation : AggregateRoot
     public DateTimeOffset LastMessageAt { get; private set; }
     public DateTimeOffset? BotPausedUntil { get; private set; }
     public string? SalesState { get; private set; }
+    public DateTimeOffset? RecoveryReminderAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     private Conversation() { }
@@ -195,6 +196,27 @@ public sealed class Conversation : AggregateRoot
     public void ResumeBot() => BotPausedUntil = null;
 
     public void SetSalesState(string? salesState) => SalesState = salesState;
+
+    /// <summary>A sale left in the middle is reminded after this long without a message...</summary>
+    public static readonly TimeSpan RecoveryAfter = TimeSpan.FromMinutes(20);
+
+    /// <summary>...and not after this, so the cart is still there when the customer answers.</summary>
+    public static readonly TimeSpan RecoveryUntil = TimeSpan.FromHours(2);
+
+    private static readonly TimeSpan BetweenReminders = TimeSpan.FromHours(24);
+
+    public bool NeedsRecoveryReminder(DateTimeOffset now)
+    {
+        var silent = now - LastMessageAt;
+
+        return SalesState is not null
+            && !IsBotPaused(now)
+            && silent >= RecoveryAfter
+            && silent <= RecoveryUntil
+            && (RecoveryReminderAt is not { } last || (now - last >= BetweenReminders && LastMessageAt > last));
+    }
+
+    public void MarkRecoveryReminder(DateTimeOffset now) => RecoveryReminderAt = now;
 
     public void Touch(string text, DateTimeOffset now)
     {

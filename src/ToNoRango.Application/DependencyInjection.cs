@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<ToNoRango.Application.Feedback.RatingService>();
         services.AddScoped<ToNoRango.Application.Marketing.CouponService>();
         services.AddScoped<ToNoRango.Application.Marketing.CartDraftService>();
+        services.AddScoped<ToNoRango.Application.Marketing.WinBackService>();
         services.AddScoped<ToNoRango.Application.Orders.OrderPhotoService>();
         services.AddScoped<NfeImportService>();
         services.AddScoped<FiscalService>();

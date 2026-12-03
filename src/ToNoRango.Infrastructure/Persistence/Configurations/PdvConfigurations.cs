@@ -324,3 +324,28 @@ public sealed class CartDraftConfiguration : IEntityTypeConfiguration<ToNoRango.
         builder.HasIndex(draft => draft.TenantId);
     }
 }
+
+public sealed class WinBackSettingsConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.WinBackSettings>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.WinBackSettings> builder)
+    {
+        builder.ToTable("winback_settings", "marketing");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.HasIndex(item => item.EstablishmentId).IsUnique();
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
+public sealed class WinBackContactConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.WinBackContact>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.WinBackContact> builder)
+    {
+        builder.ToTable("winback_contacts", "marketing");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.Property(item => item.PhoneKey).HasMaxLength(20).IsRequired();
+        builder.HasIndex(item => new { item.EstablishmentId, item.PhoneKey }).IsUnique();
+        builder.HasIndex(item => item.TenantId);
+    }
+}

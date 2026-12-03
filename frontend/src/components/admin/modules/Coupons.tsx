@@ -98,6 +98,8 @@ export function Coupons({ http, establishmentId }: { http: AdminHttp; establishm
         <button className="primary-button" type="submit">Criar cupom</button>
       </form>
 
+      <WinBack base={`/establishments/${establishmentId}/winback`} coupons={list.data ?? []} http={http} />
+
       <h3>Seus cupons</h3>
       {list.data && list.data.length === 0 ? <Empty>Nenhum cupom ainda. Crie o primeiro acima e divulgue o código para os clientes.</Empty> : null}
       <table className="admin-table">
@@ -118,5 +120,60 @@ export function Coupons({ http, establishmentId }: { http: AdminHttp; establishm
         </tbody>
       </table>
     </section>
+  );
+}
+
+interface WinBackSettings {
+  isEnabled: boolean;
+  couponId: string | null;
+  inactiveDays: number;
+  waitingCount: number;
+  dailyLimit: number;
+}
+
+function WinBack({ base, coupons, http }: { base: string; coupons: Coupon[]; http: AdminHttp }) {
+  const current = useLoad(() => http.get<WinBackSettings>(base), [base]);
+  const [draft, setDraft] = useState<{ couponId: string; days: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!current.data) {
+    return <ErrorMessage message={current.error} />;
+  }
+
+  const data = current.data;
+  const couponId = draft?.couponId ?? data.couponId ?? "";
+  const days = draft?.days ?? String(data.inactiveDays);
+
+  async function save(isEnabled: boolean) {
+    setError(null);
+
+    try {
+      await http.put(base, { isEnabled, couponId: couponId || null, inactiveDays: Number(days) });
+      setDraft(null);
+      await current.reload();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível salvar.");
+    }
+  }
+
+  return (
+    <div className="card module-form">
+      <h3>Chamar de volta quem sumiu {data.isEnabled ? "(ligado)" : "(desligado)"}</h3>
+      <p>
+        O sistema manda um convite com cupom pelo WhatsApp da loja para quem parou de pedir. No máximo {data.dailyLimit} por dia,
+        das 10h às 20h, a mesma pessoa no máximo a cada 90 dias. Quem responder SAIR não recebe mais.
+      </p>
+      <p><strong>{data.waitingCount}</strong> cliente(s) se encaixam hoje.</p>
+      <ErrorMessage message={error} />
+      <label>Cupom do convite
+        <select onChange={(event) => setDraft({ couponId: event.target.value, days })} value={couponId}>
+          <option value="">Escolha um cupom</option>
+          {coupons.filter((coupon) => coupon.isActive).map((coupon) => <option key={coupon.id} value={coupon.id}>{coupon.code} ({discountLabel(coupon)})</option>)}
+        </select>
+      </label>
+      <label>Sem pedir há quantos dias<input inputMode="numeric" onChange={(event) => setDraft({ couponId, days: event.target.value })} value={days} /></label>
+      <button className="primary-button" onClick={() => save(true)} type="button">{data.isEnabled ? "Salvar" : "Ligar convites"}</button>
+      {data.isEnabled ? <button className="secondary-button" onClick={() => save(false)} type="button">Desligar</button> : null}
+    </div>
   );
 }

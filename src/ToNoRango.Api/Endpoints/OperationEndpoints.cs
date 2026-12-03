@@ -125,6 +125,11 @@ internal static class OperationEndpoints
         marketing.MapDelete($"{Establishment}/coupons/{{couponId:guid}}", async (Guid establishmentId, Guid couponId, CouponService service, CancellationToken ct) =>
             (await service.DeleteAsync(establishmentId, couponId, ct)).ToHttpResult());
 
+        marketing.MapGet($"{Establishment}/winback", async (Guid establishmentId, WinBackService service, CancellationToken ct) =>
+            (await service.GetAsync(establishmentId, ct)).ToHttpResult());
+        marketing.MapPut($"{Establishment}/winback", async (Guid establishmentId, WinBackRequest request, WinBackService service, CancellationToken ct) =>
+            (await service.SaveAsync(establishmentId, request, ct)).ToHttpResult());
+
         var publicGroup = app.MapGroup("/api/public").WithTags("Público");
 
         publicGroup.MapPut("/establishments/{slug}/cart-draft", async (string slug, CartDraftRequest request, CartDraftService service, CancellationToken ct) =>
