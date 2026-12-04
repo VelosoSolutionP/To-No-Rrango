@@ -224,6 +224,11 @@ public sealed class DfeService(
                 return Result<FiscalDocumentDto>.Failure(AppErrors.Conflict("fiscal.product_incomplete", $"Preencha a tributação de: {string.Join(", ", missing)}."));
             }
 
+            if (RegimeProblem(profile, model, order.Items.Select(item => (item.Name, taxes[item.MenuItemId].IcmsCst, taxes[item.MenuItemId].Cfop))) is { } mismatch)
+            {
+                return Result<FiscalDocumentDto>.Failure(AppErrors.Conflict("fiscal.regime_mismatch", mismatch));
+            }
+
             var existing = await documents.FirstOrDefaultAsync(item => item.OrderId == orderId && item.Model == model, cancellationToken);
 
             if (existing is { Status: FiscalDocumentStatus.Authorized or FiscalDocumentStatus.Contingency })
@@ -339,6 +344,11 @@ public sealed class DfeService(
             }
 
             var profile = await RequireProfileAsync(establishmentId, cancellationToken);
+            if (RegimeProblem(profile, FiscalDocument.NfeModel, request.Lines.Select(line => (line.Description, line.IcmsCst, line.Cfop))) is { } mismatch)
+            {
+                return Result<FiscalDocumentDto>.Failure(AppErrors.Validation(mismatch));
+            }
+
             var key = request.ReferencedKey is null ? null : new string(request.ReferencedKey.Where(char.IsAsciiDigit).ToArray());
             var total = request.Lines.Sum(line => line.TotalInCents);
             var now = clock.GetUtcNow();
@@ -354,7 +364,7 @@ public sealed class DfeService(
             var recipient = request.Recipient;
             var issue = new DfeIssue(
                 FiscalDocument.NfeModel, document.Environment, document.Series, document.Number, document.NumericCode, now,
-                new DfeIssuer(profile.Cnpj, profile.LegalName, profile.TradeName, profile.StateRegistration, profile.Street, profile.Number, profile.District, profile.CityIbgeCode, profile.City, profile.State, profile.PostalCode),
+                DfeIssuer.From(profile),
                 new DfeRecipient(recipient.Document, recipient.Name, recipient.StateRegistration, recipient.Street, recipient.Number, recipient.District, recipient.CityIbgeCode, recipient.City, recipient.State, recipient.PostalCode, recipient.Email),
                 request.Lines.Select(line => new DfeLine(line.Code, line.Description, line.Quantity, line.TotalInCents, 0, 0, line.Ncm, line.Cfop, null, line.IcmsCst, line.IcmsRate, line.PisCofinsCst, line.PisRate, line.CofinsRate, true)).ToList(),
                 [],
@@ -450,6 +460,12 @@ public sealed class DfeService(
             }
 
             var profile = await RequireProfileAsync(establishmentId, cancellationToken);
+
+            if (RegimeProblem(profile, request.Model, request.Lines.Select(line => (line.Description, line.IcmsCst, line.Cfop))) is { } mismatch)
+            {
+                return Result<FiscalDocumentDto>.Failure(AppErrors.Validation(mismatch));
+            }
+
             var orderId = FiscalApiRules.DocumentKey(establishmentId, request.ExternalId, simulate);
             var existing = await documents.FirstOrDefaultAsync(item => item.OrderId == orderId && item.Model == request.Model, cancellationToken);
 
@@ -503,7 +519,7 @@ public sealed class DfeService(
 
             var issue = new DfeIssue(
                 request.Model, document.Environment, document.Series, document.Number, document.NumericCode, now,
-                new DfeIssuer(profile.Cnpj, profile.LegalName, profile.TradeName, profile.StateRegistration, profile.Street, profile.Number, profile.District, profile.CityIbgeCode, profile.City, profile.State, profile.PostalCode),
+                DfeIssuer.From(profile),
                 recipient is null
                     ? null
                     : new DfeRecipient(recipientDocument!, recipient.Name, recipient.StateRegistration, recipient.Street, recipient.Number, recipient.District, recipient.CityIbgeCode, recipient.City, recipient.State, recipient.PostalCode, recipient.Email),
@@ -607,6 +623,19 @@ public sealed class DfeService(
             return NumberGapDto.From(gap);
         });
 
+    private static string? RegimeProblem(FiscalProfile profile, int model, IEnumerable<(string Name, string IcmsCode, string Cfop)> lines)
+    {
+        var regime = profile.TaxRegime ?? TaxRegime.LucroPresumido;
+        var problems = lines
+            .Select(line => FiscalRegimes.Check(regime, model, (line.IcmsCode ?? string.Empty).Trim(), (line.Cfop ?? string.Empty).Trim()) is { } why ? $"{line.Name}: {why}" : null)
+            .OfType<string>()
+            .Distinct()
+            .Take(5)
+            .ToList();
+
+        return problems.Count == 0 ? null : $"Revise a tributação antes de emitir. {string.Join(" ", problems)}";
+    }
+
     /// <summary>Builds the neutral note: lines with freight and discount spread by value, and the payment of the order.</summary>
     public static DfeIssue BuildIssue(
         FiscalProfile profile,
@@ -656,7 +685,7 @@ public sealed class DfeService(
             document.Number,
             document.NumericCode,
             now,
-            new DfeIssuer(profile.Cnpj, profile.LegalName, profile.TradeName, profile.StateRegistration, profile.Street, profile.Number, profile.District, profile.CityIbgeCode, profile.City, profile.State, profile.PostalCode),
+            DfeIssuer.From(profile),
             recipient is null
                 ? null
                 : new DfeRecipient(recipient.Document, recipient.Name, recipient.StateRegistration, recipient.Street, recipient.Number, recipient.District, recipient.CityIbgeCode, recipient.City, recipient.State, recipient.PostalCode, recipient.Email),

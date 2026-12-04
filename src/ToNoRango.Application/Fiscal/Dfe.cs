@@ -1,3 +1,4 @@
+using ToNoRango.Domain.Fiscal;
 namespace ToNoRango.Application.Fiscal;
 
 /// <summary>The A1 certificate and, for NFC-e, the CSC of one establishment, already decrypted for this call only.</summary>
@@ -14,7 +15,13 @@ public sealed record DfeIssuer(
     string CityIbgeCode,
     string City,
     string State,
-    string PostalCode);
+    string PostalCode,
+    TaxRegime Regime = TaxRegime.LucroPresumido)
+{
+    public static DfeIssuer From(FiscalProfile profile) =>
+        new(profile.Cnpj, profile.LegalName, profile.TradeName, profile.StateRegistration, profile.Street, profile.Number, profile.District,
+            profile.CityIbgeCode, profile.City, profile.State, profile.PostalCode, profile.TaxRegime ?? TaxRegime.LucroPresumido);
+}
 
 /// <summary>Who buys. Required for NF-e (model 55); optional CPF/CNPJ on NFC-e.</summary>
 public sealed record DfeRecipient(

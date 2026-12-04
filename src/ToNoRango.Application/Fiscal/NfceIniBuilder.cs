@@ -7,13 +7,12 @@ namespace ToNoRango.Application.Fiscal;
 
 public sealed record NfceLine(string Code, string Description, int Quantity, long TotalInCents, ProductFiscalData Tax);
 
-/// <summary>Writes the INI that ACBrMonitor turns into an NFC-e (model 65, Lucro Presumido or Real).</summary>
+/// <summary>Writes the INI that ACBrMonitor turns into an NFC-e (model 65, any regime).</summary>
 public static class NfceIniBuilder
 {
     public const int HomologationEnvironment = 2;
     public const string HomologationDescription = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL";
 
-    private const int RegimeNormal = 3;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     public static string Build(
@@ -32,6 +31,9 @@ public static class NfceIniBuilder
         var freight = Allocate(order.DeliveryFeeInCents, lines);
         var productsTotal = lines.Sum(line => line.TotalInCents);
         var isDelivery = order.FulfillmentType == FulfillmentType.Delivery;
+
+        var regime = profile.TaxRegime ?? TaxRegime.LucroPresumido;
+        var simples = regime.IsSimples();
 
         Section("infNFe");
         Key("versao", "4.00");
@@ -59,7 +61,7 @@ public static class NfceIniBuilder
         Key("xNome", profile.LegalName);
         Key("xFant", profile.TradeName ?? profile.LegalName);
         Key("IE", profile.StateRegistration);
-        Key("CRT", RegimeNormal);
+        Key("CRT", regime == TaxRegime.Mei ? 4 : simples ? 1 : 3);
         Key("xLgr", profile.Street);
         Key("nro", profile.Number);
         Key("xBairro", profile.District);
@@ -108,7 +110,7 @@ public static class NfceIniBuilder
 
             Section($"ICMS{suffix}");
             Key("orig", 0);
-            Key("CST", line.Tax.IcmsCst);
+            Key(simples ? "CSOSN" : "CST", line.Tax.IcmsCst);
 
             if (line.Tax.IcmsCst == "00")
             {
@@ -121,10 +123,11 @@ public static class NfceIniBuilder
                 Key("vICMS", Money(icms));
             }
 
+            // Simples and MEI never detach PIS/COFINS: 49 with nothing.
             Section($"PIS{suffix}");
-            Key("CST", line.Tax.PisCofinsCst);
+            Key("CST", simples ? "49" : line.Tax.PisCofinsCst);
 
-            if (line.Tax.HasPisCofinsValues)
+            if (!simples && line.Tax.HasPisCofinsValues)
             {
                 var pis = Percent(taxBase, line.Tax.PisRate);
                 pisTotal += pis;
@@ -134,9 +137,9 @@ public static class NfceIniBuilder
             }
 
             Section($"COFINS{suffix}");
-            Key("CST", line.Tax.PisCofinsCst);
+            Key("CST", simples ? "49" : line.Tax.PisCofinsCst);
 
-            if (line.Tax.HasPisCofinsValues)
+            if (!simples && line.Tax.HasPisCofinsValues)
             {
                 var cofins = Percent(taxBase, line.Tax.CofinsRate);
                 cofinsTotal += cofins;

@@ -116,7 +116,7 @@ public sealed class FiscalReviewService(
                     findings.Add(new(FindingLevel.Warning, "Produtos", $"ICMS com alíquota em CST 60 ({item.Name})", "No CST 60 o ICMS já foi recolhido por substituição: não há destaque.", "Confira com o contador se o CST ou a alíquota está certo."));
                 }
 
-                if (tax.Cfop is "5405" or "6404" && tax.IcmsCst is not ("60" or "10" or "70"))
+                if (tax.Cfop is "5405" or "6404" && tax.IcmsCst is not ("60" or "10" or "70" or "500"))
                 {
                     findings.Add(new(FindingLevel.Warning, "Produtos", $"CFOP de ST com CST sem ST ({item.Name})", $"CFOP {tax.Cfop} é de mercadoria com substituição tributária, mas o CST é {tax.IcmsCst}.", "Revise o par CFOP/CST com o contador."));
                 }

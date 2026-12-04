@@ -1,5 +1,7 @@
 "use client";
 
+import { isSimples, type TaxRegime } from "./fiscal-codes";
+
 import { type FormEvent, useMemo, useState } from "react";
 import { formatBRL, type AdminHttp } from "@/lib/admin-api";
 import { WHATSAPP_URL } from "@/lib/site";
@@ -204,7 +206,10 @@ interface LineState {
   cofinsRate: string;
 }
 
-const emptyLine = (): LineState => ({ code: "", description: "", quantity: "1", total: "", ncm: "", cfop: "", icmsCst: "00", icmsRate: "", pisCofinsCst: "01", pisRate: "1.65", cofinsRate: "7.6" });
+const emptyLine = (regime?: TaxRegime): LineState => ({
+  code: "", description: "", quantity: "1", total: "", ncm: "", cfop: "", icmsRate: "",
+  ...(isSimples(regime) ? { icmsCst: "102", pisCofinsCst: "49", pisRate: "0", cofinsRate: "0" } : { icmsCst: "00", pisCofinsCst: "01", pisRate: "1.65", cofinsRate: "7.6" }),
+});
 
 const purposes = [
   { value: 4, label: "Devolução", nature: "DEVOLUCAO DE COMPRA PARA COMERCIALIZACAO", entry: false },
@@ -212,14 +217,14 @@ const purposes = [
   { value: 2, label: "Complementar", nature: "COMPLEMENTO DE VALOR", entry: false },
 ] as const;
 
-export function ManualNoteForm({ http, establishmentId, tables, draft, onIssued }: { http: AdminHttp; establishmentId: string; tables: FiscalTables | null; draft: ManualDraft | null; onIssued: () => void }) {
+export function ManualNoteForm({ http, establishmentId, tables, draft, regime, onIssued }: { http: AdminHttp; establishmentId: string; tables: FiscalTables | null; draft: ManualDraft | null; regime?: TaxRegime; onIssued: () => void }) {
   const [purpose, setPurpose] = useState<2 | 3 | 4>(draft?.purpose ?? 4);
   const preset = purposes.find((item) => item.value === purpose)!;
   const [entry, setEntry] = useState<boolean>(preset.entry);
   const [lines, setLines] = useState<LineState[]>(() =>
     draft?.items.length
-      ? draft.items.map((item) => ({ ...emptyLine(), code: item.code, description: item.description, ncm: item.ncm ?? "", quantity: String(item.quantity), total: item.total.toFixed(2), cfop: draft.purpose === 4 ? (draft.interstate ? "6202" : "5202") : "" }))
-      : [emptyLine()],
+      ? draft.items.map((item) => ({ ...emptyLine(regime), code: item.code, description: item.description, ncm: item.ncm ?? "", quantity: String(item.quantity), total: item.total.toFixed(2), cfop: draft.purpose === 4 ? (draft.interstate ? "6202" : "5202") : "" }))
+      : [emptyLine(regime)],
   );
   const [lookup, setLookup] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -350,7 +355,7 @@ export function ManualNoteForm({ http, establishmentId, tables, draft, onIssued 
               {line.cfop && cfopName.get(line.cfop) ? <small className="fx-cfop-name">{line.cfop}: {cfopName.get(line.cfop)}</small> : line.cfop.length === 4 ? <small className="fx-cfop-name is-bad">CFOP {line.cfop} não está na tabela</small> : null}
             </div>
           ))}
-          <button className="link-button" onClick={() => setLines((current) => [...current, emptyLine()])} type="button">+ Item</button>
+          <button className="link-button" onClick={() => setLines((current) => [...current, emptyLine(regime)])} type="button">+ Item</button>
         </div>
         <label className="field fx-wide"><span>Informações complementares</span><input maxLength={2000} name="additionalInfo" /></label>
         <ErrorMessage message={action.error} />

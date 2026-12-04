@@ -28,6 +28,7 @@ using NFe.Utils.Excecoes;
 using NFe.Utils.InformacoesSuplementares;
 using NFe.Utils.NFe;
 using ToNoRango.Application.Fiscal;
+using ToNoRango.Domain.Fiscal;
 using NFeDocument = NFe.Classes.NFe;
 
 namespace ToNoRango.Infrastructure.Fiscal;
@@ -35,7 +36,7 @@ namespace ToNoRango.Infrastructure.Fiscal;
 /// <summary>
 /// NF-e (55) and NFC-e (65) straight to the SEFAZ with the store's own A1 certificate, through the
 /// free Zeus/Hercules library. Each call builds its own configuration, so stores never share state.
-/// Built for Lucro Presumido and Real (CRT 3), the only regimes the fiscal module serves.
+/// Serves Lucro Presumido and Real (CRT 3, with CST), Simples Nacional (CRT 1) and MEI (CRT 4), these two with CSOSN.
 /// </summary>
 public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDfeEmitter
 {
@@ -341,7 +342,7 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
                 xNome = Truncate(issue.Issuer.LegalName, 60),
                 xFant = Truncate(issue.Issuer.TradeName ?? issue.Issuer.LegalName, 60),
                 IE = issue.Issuer.StateRegistration,
-                CRT = CRT.RegimeNormal,
+                CRT = Crt(issue.Issuer.Regime),
                 enderEmit = new enderEmit
                 {
                     xLgr = issue.Issuer.Street,
@@ -359,9 +360,11 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
             transp = new transp { modFrete = issue.IsDelivery && !nfce ? ModalidadeFrete.mfContaEmitenteOumfContaRemetente : ModalidadeFrete.mfSemFrete },
         };
 
+        var ibsCbs = FiscalRegimes.IbsCbs(issue.Issuer.Regime, issued);
+
         for (var index = 0; index < issue.Lines.Count; index++)
         {
-            info.det.Add(Item(index, issue.Lines[index], homologation && index == 0));
+            info.det.Add(Item(index, issue.Lines[index], homologation && index == 0, issue.Issuer.Regime.IsSimples(), ibsCbs));
         }
 
         info.total = Totals(info.det);
@@ -441,7 +444,7 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
         return dest;
     }
 
-    private static det Item(int index, DfeLine line, bool homologationLabel)
+    private static det Item(int index, DfeLine line, bool homologationLabel, bool simples, IbsCbsRates? ibsCbs)
     {
         var total = Money(line.TotalInCents);
         var freight = Money(line.FreightInCents);
@@ -472,6 +475,11 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
 
         ICMSBasico icms = line.IcmsCst switch
         {
+            "102" => new ICMSSN102 { orig = OrigemMercadoria.OmNacional, CSOSN = Csosnicms.Csosn102 },
+            "103" => new ICMSSN102 { orig = OrigemMercadoria.OmNacional, CSOSN = Csosnicms.Csosn103 },
+            "300" => new ICMSSN102 { orig = OrigemMercadoria.OmNacional, CSOSN = Csosnicms.Csosn300 },
+            "400" => new ICMSSN102 { orig = OrigemMercadoria.OmNacional, CSOSN = Csosnicms.Csosn400 },
+            "500" => new ICMSSN500 { orig = OrigemMercadoria.OmNacional, CSOSN = Csosnicms.Csosn500 },
             "00" => new ICMS00
             {
                 orig = OrigemMercadoria.OmNacional,
@@ -487,10 +495,11 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
             _ => throw new InvalidOperationException($"CST de ICMS {line.IcmsCst} ainda não é emitido pelo sistema."),
         };
 
-        var pisCst = Enum.Parse<CSTPIS>($"pis{line.PisCofinsCst}");
-        var cofinsCst = Enum.Parse<CSTCOFINS>($"cofins{line.PisCofinsCst}");
+        // Simples and MEI never detach PIS/COFINS: 49 with zeros, whatever the product record says.
+        var pisCst = Enum.Parse<CSTPIS>($"pis{(simples ? "49" : line.PisCofinsCst)}");
+        var cofinsCst = Enum.Parse<CSTCOFINS>($"cofins{(simples ? "49" : line.PisCofinsCst)}");
 
-        return new det
+        var detail = new det
         {
             nItem = index + 1,
             prod = product,
@@ -499,19 +508,65 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
                 ICMS = new ICMS { TipoICMS = icms },
                 PIS = new PIS
                 {
-                    TipoPIS = line.HasPisCofinsValues
-                        ? new PISAliq { CST = pisCst, vBC = taxBase, pPIS = line.PisRate, vPIS = Percent(taxBase, line.PisRate) }
-                        : new PISNT { CST = pisCst },
+                    TipoPIS = simples || line.PisCofinsCst == "49"
+                        ? new PISOutr { CST = pisCst, vBC = 0, pPIS = 0, vPIS = 0 }
+                        : line.HasPisCofinsValues
+                            ? new PISAliq { CST = pisCst, vBC = taxBase, pPIS = line.PisRate, vPIS = Percent(taxBase, line.PisRate) }
+                            : new PISNT { CST = pisCst },
                 },
                 COFINS = new COFINS
                 {
-                    TipoCOFINS = line.HasPisCofinsValues
-                        ? new COFINSAliq { CST = cofinsCst, vBC = taxBase, pCOFINS = line.CofinsRate, vCOFINS = Percent(taxBase, line.CofinsRate) }
-                        : new COFINSNT { CST = cofinsCst },
+                    TipoCOFINS = simples || line.PisCofinsCst == "49"
+                        ? new COFINSOutr { CST = cofinsCst, vBC = 0, pCOFINS = 0, vCOFINS = 0 }
+                        : line.HasPisCofinsValues
+                            ? new COFINSAliq { CST = cofinsCst, vBC = taxBase, pCOFINS = line.CofinsRate, vCOFINS = Percent(taxBase, line.CofinsRate) }
+                            : new COFINSNT { CST = cofinsCst },
                 },
             },
         };
+
+        if (ibsCbs is not null)
+        {
+            detail.imposto.IBSCBS = IbsCbsOf(detail.imposto, taxBase, ibsCbs);
+        }
+
+        return detail;
     }
+
+    /// <summary>
+    /// Full taxation (CST 000, cClassTrib 000001). ICMS, PIS and COFINS stay out of the base
+    /// (LC 214/2025, art. 12, § 2); in 2026 the two new taxes do not add to the note total.
+    /// </summary>
+    private static IBSCBS IbsCbsOf(imposto taxes, decimal operationValue, IbsCbsRates rates)
+    {
+        var icms = taxes.ICMS.TipoICMS is ICMS00 full ? full.vICMS : 0;
+        var pis = taxes.PIS.TipoPIS is PISAliq pisValue ? pisValue.vPIS : 0;
+        var cofins = taxes.COFINS.TipoCOFINS is COFINSAliq cofinsValue ? cofinsValue.vCOFINS : 0;
+        var taxBase = Math.Max(0, operationValue - icms - pis - cofins);
+        var state = Percent(taxBase, rates.IbsState);
+        var city = Percent(taxBase, rates.IbsCity);
+
+        return new IBSCBS
+        {
+            CST = CSTIBSCBS.cst000,
+            cClassTrib = "000001",
+            gIBSCBS = new gIBSCBS
+            {
+                vBC = taxBase,
+                gIBSUF = new gIBSUF { pIBSUF = rates.IbsState, vIBSUF = state },
+                gIBSMun = new gIBSMun { pIBSMun = rates.IbsCity, vIBSMun = city },
+                vIBS = state + city,
+                gCBS = new gCBS { pCBS = rates.Cbs, vCBS = Percent(taxBase, rates.Cbs) },
+            },
+        };
+    }
+
+    private static CRT Crt(TaxRegime regime) => regime switch
+    {
+        TaxRegime.SimplesNacional => CRT.SimplesNacional,
+        TaxRegime.Mei => CRT.SimplesNacionalMei,
+        _ => CRT.RegimeNormal,
+    };
 
     private static total Totals(List<det> items)
     {
@@ -550,7 +605,32 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
         }
 
         totals.vNF = totals.vProd - totals.vDesc + totals.vFrete;
-        return new total { ICMSTot = totals };
+        return new total { ICMSTot = totals, IBSCBSTot = IbsCbsTotals(items) };
+    }
+
+    private static IBSCBSTot? IbsCbsTotals(List<det> items)
+    {
+        var groups = items.Select(item => item.imposto.IBSCBS?.gIBSCBS).OfType<gIBSCBS>().ToList();
+
+        if (groups.Count == 0)
+        {
+            return null;
+        }
+
+        var state = groups.Sum(group => group.gIBSUF.vIBSUF);
+        var city = groups.Sum(group => group.gIBSMun.vIBSMun);
+
+        return new IBSCBSTot
+        {
+            vBCIBSCBS = groups.Sum(group => group.vBC),
+            gIBS = new gIBSTotal
+            {
+                gIBSUF = new gIBSUFTotal { vIBSUF = state },
+                gIBSMun = new gIBSMunTotal { vIBSMun = city },
+                vIBS = state + city,
+            },
+            gCBS = new gCBSTotal { vCBS = groups.Sum(group => group.gCBS.vCBS) },
+        };
     }
 
     private static List<pag> Payments(DfeIssue issue, decimal noteTotal)
@@ -634,8 +714,11 @@ public sealed partial class ZeusDfeEmitter(ILogger<ZeusDfeEmitter> logger) : IDf
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 
-    private static bool IsCommunication(Exception exception) =>
-        exception is ComunicacaoException or HttpRequestException or TimeoutException or System.Net.WebException or TaskCanceledException;
+    /// <summary>The library waits on its own tasks, so a network failure may arrive wrapped.</summary>
+    public static bool IsCommunication(Exception exception) =>
+        exception is AggregateException many
+            ? many.Flatten().InnerExceptions is { Count: > 0 } all && all.All(IsCommunication)
+            : exception is ComunicacaoException or HttpRequestException or TimeoutException or System.Net.WebException or TaskCanceledException or System.Net.Sockets.SocketException;
 
     [GeneratedRegex(@":(\d{14})")]
     private static partial Regex CnpjInSubject();

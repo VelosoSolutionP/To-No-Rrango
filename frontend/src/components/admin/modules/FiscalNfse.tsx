@@ -7,6 +7,7 @@ import { StatusChip } from "../DataTable";
 import { Empty, ErrorMessage, toCents, useAction, useLoad } from "./shared";
 
 interface NfseSettings {
+  taxRegime: string | null;
   municipalRegistration: string | null;
   series: number;
   nextNumber: number;
@@ -87,6 +88,7 @@ export function FiscalNfseView({ http, establishmentId }: { http: AdminHttp; est
         amountInCents: toCents(values.amount),
         issRate: rate,
         issWithheld: values.withheld === "on",
+        simplesTotalTaxRate: values.simplesRate?.trim() ? Number(values.simplesRate.replace(",", ".")) : null,
       });
       setLast(note);
 
@@ -154,6 +156,9 @@ export function FiscalNfseView({ http, establishmentId }: { http: AdminHttp; est
           <label className="field field-wide"><span>Descrição do serviço</span><textarea maxLength={2000} name="description" required rows={3} /></label>
           <label className="field"><span>Valor (R$)</span><input inputMode="decimal" name="amount" placeholder="0,00" required /></label>
           <label className="field"><span>Alíquota ISS % (vazio = a da cidade)</span><input inputMode="decimal" name="rate" placeholder="2 a 5" /></label>
+          {config?.taxRegime === "SimplesNacional" ? <label className="field"><span>Total de tributos do Simples % (a contadora informa)</span><input inputMode="decimal" name="simplesRate" placeholder="ex.: 6" /></label> : null}
+          {config?.taxRegime === "SimplesNacional" ? <p className="muted">No Simples a alíquota do ISS só vai na nota quando o tomador retém.</p> : null}
+          {config?.taxRegime === "Mei" ? <p className="muted">No MEI a nota sai sem alíquota e sem retenção de ISS.</p> : null}
           <label className="field"><span>Seu código para esta nota (opcional)</span><input maxLength={40} name="externalId" placeholder="ex.: OS-1042" /></label>
           <label className="module-check"><input name="withheld" type="checkbox" /> ISS retido pelo tomador</label>
           <div><button className="primary-button" disabled={action.busy || !config?.hasCertificate} type="submit">{action.busy ? "Enviando…" : "Emitir NFS-e"}</button></div>

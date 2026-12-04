@@ -1840,8 +1840,8 @@ namespace ToNoRango.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("IcmsCst")
                         .IsRequired()
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<decimal>("IcmsRate")
                         .HasPrecision(7, 4)

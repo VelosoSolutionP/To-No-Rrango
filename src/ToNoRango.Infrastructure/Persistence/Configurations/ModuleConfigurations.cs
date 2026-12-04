@@ -376,7 +376,7 @@ public sealed class ProductFiscalDataConfiguration : IEntityTypeConfiguration<To
         builder.Property(data => data.Ncm).HasMaxLength(8);
         builder.Property(data => data.Cfop).HasMaxLength(4);
         builder.Property(data => data.Cest).HasMaxLength(7);
-        builder.Property(data => data.IcmsCst).HasMaxLength(2);
+        builder.Property(data => data.IcmsCst).HasMaxLength(3);
         builder.Property(data => data.IcmsRate).HasPrecision(7, 4);
         builder.Property(data => data.PisCofinsCst).HasMaxLength(2);
         builder.Property(data => data.PisRate).HasPrecision(7, 4);

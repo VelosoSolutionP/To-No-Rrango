@@ -4,12 +4,82 @@ using ToNoRango.SharedKernel.Primitives;
 
 namespace ToNoRango.Domain.Fiscal;
 
-/// <summary>The fiscal modules serve only these regimes; any other company is refused.</summary>
 public enum TaxRegime
 {
     LucroPresumido = 1,
-    LucroReal = 2
+    LucroReal = 2,
+    SimplesNacional = 3,
+    Mei = 4
 }
+
+/// <summary>
+/// What changes in a note with the regime of the issuer. Simples and MEI use CSOSN instead of CST and
+/// do not detach PIS/COFINS. Only codes that need no tax value of their own are served for them.
+/// </summary>
+public static class FiscalRegimes
+{
+    public static readonly string[] NormalIcmsCodes = ["00", "40", "41", "60"];
+    public static readonly string[] SimplesIcmsCodes = ["102", "103", "300", "400", "500"];
+
+    /// <summary>MEI, rule 782 of NT 2024.001: the accepted CSOSN depends on the model.</summary>
+    private static readonly string[] MeiNfceCodes = ["102", "300"];
+    private static readonly string[] MeiNfeCodes = ["102", "300", "400"];
+
+    /// <summary>MEI, rule 337 of NT 2024.001 (5910 added for NFC-e).</summary>
+    private static readonly string[] MeiNfceCfops = ["5102", "5910"];
+    private static readonly string[] MeiNfeCfops =
+    [
+        "1202", "1904", "2202", "2904", "5102", "5202", "5904", "6102", "6202", "6904",
+        "1501", "1503", "1504", "1505", "1506", "1553", "2501", "2503", "2504", "2505", "2506", "2553",
+        "5501", "5502", "5504", "5505", "5551", "5933", "6501", "6502", "6504", "6505", "6551", "6933"
+    ];
+
+    public static bool IsSimples(this TaxRegime regime) => regime is TaxRegime.SimplesNacional or TaxRegime.Mei;
+
+    public static string Label(this TaxRegime regime) => regime switch
+    {
+        TaxRegime.LucroPresumido => "Lucro Presumido",
+        TaxRegime.LucroReal => "Lucro Real",
+        TaxRegime.SimplesNacional => "Simples Nacional",
+        TaxRegime.Mei => "MEI",
+        _ => regime.ToString()
+    };
+
+    /// <summary>
+    /// IBS and CBS rates to detach in a note, or null when the group is not sent. Only 2026, the test year
+    /// (LC 214/2025, arts. 343 and 346), for Lucro Presumido and Real. Simples and MEI start in 2027, and
+    /// the rates from 2027 on are not set here yet.
+    /// </summary>
+    public static IbsCbsRates? IbsCbs(TaxRegime regime, DateTimeOffset issuedAt) =>
+        !regime.IsSimples() && issuedAt.Year == 2026 ? new IbsCbsRates(0.9m, 0.1m, 0m) : null;
+
+    /// <summary>Why this ICMS code and CFOP cannot go in a note of this regime and model, or null when they can.</summary>
+    public static string? Check(TaxRegime regime, int model, string icmsCode, string cfop)
+    {
+        if (!regime.IsSimples())
+        {
+            return icmsCode.Length == 3 ? $"CSOSN {icmsCode} é do Simples; no {regime.Label()} use CST ({string.Join(", ", NormalIcmsCodes)})." : null;
+        }
+
+        var nfce = model == FiscalDocument.NfceModel;
+        var codes = regime == TaxRegime.Mei ? (nfce ? MeiNfceCodes : MeiNfeCodes) : SimplesIcmsCodes;
+
+        if (!codes.Contains(icmsCode))
+        {
+            return $"No {regime.Label()} use CSOSN {string.Join(", ", codes)} (está {icmsCode}).";
+        }
+
+        if (regime == TaxRegime.Mei && !(nfce ? MeiNfceCfops : MeiNfeCfops).Contains(cfop))
+        {
+            return nfce ? $"Na NFC-e do MEI o CFOP é 5102 ou 5910 (está {cfop})." : $"CFOP {cfop} não é aceito para MEI.";
+        }
+
+        return null;
+    }
+}
+
+/// <summary>Rates in percent.</summary>
+public sealed record IbsCbsRates(decimal Cbs, decimal IbsState, decimal IbsCity);
 
 public enum FiscalDocumentStatus
 {
@@ -182,9 +252,9 @@ public sealed class FiscalProfile : AggregateRoot
 
     public void SetRegime(TaxRegime regime)
     {
-        if (regime is not (Fiscal.TaxRegime.LucroPresumido or Fiscal.TaxRegime.LucroReal))
+        if (!Enum.IsDefined(regime))
         {
-            throw new ArgumentException("O módulo fiscal atende somente Lucro Presumido e Lucro Real.", nameof(regime));
+            throw new ArgumentException("Escolha o regime tributário.", nameof(regime));
         }
 
         TaxRegime = regime;
@@ -279,8 +349,8 @@ public sealed class FiscalProfile : AggregateRoot
 /// <summary>Tax classification of a menu item for Lucro Presumido or Real, filled in with the accountant.</summary>
 public sealed class ProductFiscalData : AggregateRoot
 {
-    private static readonly string[] IcmsCodes = ["00", "40", "41", "60"];
-    private static readonly string[] PisCofinsCodes = ["01", "02", "04", "06", "07", "08", "09"];
+    private static readonly string[] IcmsCodes = [.. FiscalRegimes.NormalIcmsCodes, .. FiscalRegimes.SimplesIcmsCodes];
+    private static readonly string[] PisCofinsCodes = ["01", "02", "04", "06", "07", "08", "09", "49"];
 
     public Guid TenantId { get; private set; }
     public Guid EstablishmentId { get; private set; }
@@ -332,12 +402,12 @@ public sealed class ProductFiscalData : AggregateRoot
 
         if (!IcmsCodes.Contains(cleanIcms))
         {
-            throw new ArgumentException("CST de ICMS aceito: 00, 40, 41 ou 60.", nameof(icmsCst));
+            throw new ArgumentException("Código de ICMS aceito: CST 00, 40, 41 ou 60; no Simples e MEI, CSOSN 102, 103, 300, 400 ou 500.", nameof(icmsCst));
         }
 
         if (!PisCofinsCodes.Contains(cleanPisCofins))
         {
-            throw new ArgumentException("CST de PIS/COFINS aceito: 01, 02, 04, 06, 07, 08 ou 09.", nameof(pisCofinsCst));
+            throw new ArgumentException("CST de PIS/COFINS aceito: 01, 02, 04, 06, 07, 08, 09 ou 49.", nameof(pisCofinsCst));
         }
 
         if (icmsRate is < 0 or > 100 || pisRate is < 0 or > 100 || cofinsRate is < 0 or > 100)

@@ -1,5 +1,7 @@
 "use client";
 
+import { icmsOptions, isSimples, pisCofinsOptions, taxDefaults, type TaxRegime } from "./fiscal-codes";
+
 import { BulkPhotos } from "./BulkPhotos";
 import { confirmDialog } from "../Dialog";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -84,7 +86,10 @@ export function Products({
   const purchases = useLoad(() => (hasStock ? http.get<Purchase[]>(`${base}/purchases`) : Promise.resolve([])), [base, hasStock]);
   const suppliers = useLoad(() => (hasStock ? http.get<Supplier[]>(`${base}/suppliers`).catch(() => []) : Promise.resolve([])), [base, hasStock]);
   const fiscal = useLoad(
-    () => (hasFiscal ? http.get<{ products: FiscalProduct[] }>(`${base}/fiscal`).then((data) => data.products).catch(() => []) : Promise.resolve([])),
+    () => {
+      const empty = { products: [] as FiscalProduct[], profile: null as { taxRegime: TaxRegime | null } | null };
+      return hasFiscal ? http.get<typeof empty>(`${base}/fiscal`).catch(() => empty) : Promise.resolve(empty);
+    },
     [base, hasFiscal],
   );
   const action = useAction(async () => {
@@ -100,7 +105,8 @@ export function Products({
     () => (menu?.categories ?? []).flatMap((category) => category.items.map((item) => ({ ...item, categoryName: category.name }))),
     [menu],
   );
-  const fiscalOf = useMemo(() => new Map((fiscal.data ?? []).map((item) => [item.menuItemId, item])), [fiscal.data]);
+  const fiscalOf = useMemo(() => new Map((fiscal.data?.products ?? []).map((item) => [item.menuItemId, item])), [fiscal.data]);
+  const regime = fiscal.data?.profile?.taxRegime;
   const supplierName = useMemo(() => new Map((suppliers.data ?? []).map((item) => [item.id, item.tradeName ?? item.name])), [suppliers.data]);
 
   /** Last purchase of each input: supplier and unit cost. */
@@ -262,6 +268,7 @@ export function Products({
           lastPurchase={lastPurchase}
           menu={menu}
           onClose={() => setEditing(null)}
+          regime={regime}
           product={editing === "new" ? null : editing}
           run={action.run}
           stock={stock.data ?? []}
@@ -271,7 +278,7 @@ export function Products({
       {photos ? <BulkPhotos base={base} http={http} menu={menu} onClose={() => setPhotos(false)} onDone={onMenuChanged} /> : null}
 
       {importing ? (
-        <GtinImport base={base} hasFiscal={hasFiscal} http={http} menu={menu} onClose={() => setImporting(false)} onImported={onMenuChanged} />
+        <GtinImport base={base} hasFiscal={hasFiscal} http={http} menu={menu} onClose={() => setImporting(false)} regime={regime} onImported={onMenuChanged} />
       ) : null}
 
       {editingInput ? (
@@ -319,6 +326,7 @@ function ProductDrawer({
   error,
   run,
   onClose,
+  regime,
 }: {
   product: Row | null;
   menu: PublicMenu | null;
@@ -333,6 +341,7 @@ function ProductDrawer({
   error: string | null;
   run: (action: () => Promise<unknown>) => Promise<boolean>;
   onClose: () => void;
+  regime: TaxRegime | null | undefined;
 }) {
   const [tab, setTab] = useState<"general" | "price" | "fiscal" | "recipe" | "supply">("general");
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
@@ -506,12 +515,9 @@ function ProductDrawer({
               <div className="field-row">
                 <label className="field"><span>CEST</span><input defaultValue={fiscal?.cest ?? ""} inputMode="numeric" maxLength={7} name="cest" /></label>
                 <label className="field">
-                  <span>CST ICMS</span>
-                  <select defaultValue={fiscal?.icmsCst ?? "00"} name="icmsCst">
-                    <option value="00">00 · Tributada integralmente</option>
-                    <option value="40">40 · Isenta</option>
-                    <option value="41">41 · Não tributada</option>
-                    <option value="60">60 · ICMS cobrado por ST</option>
+                  <span>{isSimples(regime) ? "CSOSN" : "CST ICMS"}</span>
+                  <select defaultValue={fiscal?.icmsCst ?? taxDefaults(regime).icmsCst} key={regime ?? ""} name="icmsCst">
+                    {icmsOptions(regime).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
               </div>
@@ -519,14 +525,14 @@ function ProductDrawer({
                 <label className="field"><span>Alíquota ICMS (%)</span><input defaultValue={fiscal?.icmsRate ?? ""} inputMode="decimal" name="icmsRate" /></label>
                 <label className="field">
                   <span>CST PIS/COFINS</span>
-                  <select defaultValue={fiscal?.pisCofinsCst ?? "01"} name="pisCofinsCst">
-                    {["01", "02", "04", "06", "07", "08", "09"].map((code) => <option key={code} value={code}>{code}</option>)}
+                  <select defaultValue={fiscal?.pisCofinsCst ?? taxDefaults(regime).pisCofinsCst} key={regime ?? ""} name="pisCofinsCst">
+                    {pisCofinsOptions(regime).map((code) => <option key={code} value={code}>{code}</option>)}
                   </select>
                 </label>
               </div>
               <div className="field-row">
-                <label className="field"><span>Alíquota PIS (%)</span><input defaultValue={fiscal?.pisRate ?? "0,65"} inputMode="decimal" name="pisRate" /></label>
-                <label className="field"><span>Alíquota COFINS (%)</span><input defaultValue={fiscal?.cofinsRate ?? "3"} inputMode="decimal" name="cofinsRate" /></label>
+                <label className="field"><span>Alíquota PIS (%)</span><input defaultValue={fiscal?.pisRate ?? taxDefaults(regime).pisRate} key={`pis-${regime}`} inputMode="decimal" name="pisRate" /></label>
+                <label className="field"><span>Alíquota COFINS (%)</span><input defaultValue={fiscal?.cofinsRate ?? taxDefaults(regime).cofinsRate} key={`cofins-${regime}`} inputMode="decimal" name="cofinsRate" /></label>
               </div>
             </div>
           </div>

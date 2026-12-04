@@ -24,6 +24,7 @@ public sealed record ServiceTaker(
 
 /// <param name="ServiceCode">Código de tributação nacional (cTribNac): 6 digits, item + subitem + detail of LC 116.</param>
 /// <param name="IssRate">ISS rate in percent. Leave empty when the city's rate comes from the national system.</param>
+/// <param name="SimplesTotalTaxRate">Simples Nacional (ME/EPP) only: total percentage of taxes of the Simples, shown in the note (pTotTribSN).</param>
 public sealed record ServiceNoteRequest(
     string ExternalId,
     ServiceTaker Taker,
@@ -35,13 +36,14 @@ public sealed record ServiceNoteRequest(
     string? MunicipalServiceCode = null,
     string? NbsCode = null,
     string? ServiceCityIbgeCode = null,
-    DateOnly? Competence = null);
+    DateOnly? Competence = null,
+    decimal? SimplesTotalTaxRate = null);
 
 public sealed record CancelServiceNoteRequest(string Reason);
 
 public sealed record NfseSettingsRequest(string? MunicipalRegistration, int Series, long NextNumber);
 
-public sealed record NfseSettingsDto(string? MunicipalRegistration, int Series, long NextNumber, int Environment, bool HasCertificate, string? CityIbgeCode);
+public sealed record NfseSettingsDto(string? MunicipalRegistration, int Series, long NextNumber, int Environment, bool HasCertificate, string? CityIbgeCode, string? TaxRegime);
 
 public sealed record ServiceNoteDto(
     Guid Id,
@@ -124,10 +126,25 @@ public static class NfseXml
             new XElement(Ns + "xDescServ", Clip(request.Description.Trim(), 2000)),
             string.IsNullOrWhiteSpace(request.NbsCode) ? null : new XElement(Ns + "cNBS", Digits(request.NbsCode)));
 
+        var regime = profile.TaxRegime ?? TaxRegime.LucroPresumido;
+        // In the Simples the ISS goes inside the DAS: the rate is only informed when the taker withholds it (ME/EPP).
+        var informRate = !regime.IsSimples() || (regime == TaxRegime.SimplesNacional && request.IssWithheld);
+
+        var taxRegime = new XElement(Ns + "regTrib",
+            new XElement(Ns + "opSimpNac", regime switch { TaxRegime.Mei => 2, TaxRegime.SimplesNacional => 3, _ => 1 }),
+            // 1 = federal and municipal taxes both collected through the Simples.
+            regime == TaxRegime.SimplesNacional ? new XElement(Ns + "regApTribSN", 1) : null,
+            new XElement(Ns + "regEspTrib", 0));
+
+        var totalTaxes = new XElement(Ns + "totTrib",
+            regime == TaxRegime.SimplesNacional
+                ? new XElement(Ns + "pTotTribSN", (request.SimplesTotalTaxRate ?? 0).ToString("0.00", CultureInfo.InvariantCulture))
+                : new XElement(Ns + "indTotTrib", 0));
+
         var municipalTax = new XElement(Ns + "tribMun",
             new XElement(Ns + "tribISSQN", 1),
             new XElement(Ns + "tpRetISSQN", request.IssWithheld ? 2 : 1),
-            request.IssRate is { } rate ? new XElement(Ns + "pAliq", rate.ToString("0.00", CultureInfo.InvariantCulture)) : null);
+            informRate && request.IssRate is { } rate ? new XElement(Ns + "pAliq", rate.ToString("0.00", CultureInfo.InvariantCulture)) : null);
 
         var document = new XDocument(
             new XDeclaration("1.0", "UTF-8", null),
@@ -144,13 +161,12 @@ public static class NfseXml
                     new XElement(Ns + "prest",
                         new XElement(Ns + "CNPJ", Digits(profile.Cnpj)),
                         profile.MunicipalRegistration is null ? null : new XElement(Ns + "IM", profile.MunicipalRegistration),
-                        // Presumido and Real only: never Simples Nacional.
-                        new XElement(Ns + "regTrib", new XElement(Ns + "opSimpNac", 1), new XElement(Ns + "regEspTrib", 0))),
+                        taxRegime),
                     takerElement,
                     new XElement(Ns + "serv", new XElement(Ns + "locPrest", new XElement(Ns + "cLocPrestacao", serviceCity)), serviceCode),
                     new XElement(Ns + "valores",
                         new XElement(Ns + "vServPrest", new XElement(Ns + "vServ", Money(note.AmountInCents))),
-                        new XElement(Ns + "trib", municipalTax, new XElement(Ns + "totTrib", new XElement(Ns + "indTotTrib", 0)))))));
+                        new XElement(Ns + "trib", municipalTax, totalTaxes)))));
 
         return document.Declaration + document.ToString(SaveOptions.DisableFormatting);
     }
@@ -233,8 +249,21 @@ public static class NfseXml
             return "Código IBGE do local da prestação tem 7 dígitos.";
         }
 
+        if (request.SimplesTotalTaxRate is { } total && (total < 0 || total > 100))
+        {
+            return "O percentual total de tributos do Simples vai de 0 a 100.";
+        }
+
         return null;
     }
+
+    /// <summary>What the regime of the issuer does not allow in a service note, or null.</summary>
+    public static string? CheckRegime(TaxRegime? regime, ServiceNoteRequest request) => regime switch
+    {
+        TaxRegime.Mei when request.IssWithheld => "MEI não tem ISS retido pelo tomador.",
+        TaxRegime.SimplesNacional when request.IssWithheld && request.IssRate is null => "No Simples, informe a alíquota quando o ISS for retido.",
+        _ => null
+    };
 
     public static string Money(long cents) => (cents / 100m).ToString("0.00", CultureInfo.InvariantCulture);
 
@@ -304,6 +333,11 @@ public sealed class NfseService(
             if (existing is { Status: FiscalDocumentStatus.Authorized or FiscalDocumentStatus.Cancelled })
             {
                 return ServiceNoteDto.From(existing);
+            }
+
+            if (NfseXml.CheckRegime(profile.TaxRegime, request) is { } why)
+            {
+                return Result<ServiceNoteDto>.Failure(AppErrors.Validation(why));
             }
 
             if (!simulate && !profile.HasCertificate)
@@ -412,7 +446,7 @@ public sealed class NfseService(
     }
 
     private static NfseSettingsDto Settings(FiscalProfile profile) =>
-        new(profile.MunicipalRegistration, profile.ServiceSeries, profile.NextServiceNumber, profile.Environment, profile.HasCertificate, profile.CityIbgeCode);
+        new(profile.MunicipalRegistration, profile.ServiceSeries, profile.NextServiceNumber, profile.Environment, profile.HasCertificate, profile.CityIbgeCode, profile.TaxRegime?.ToString());
 
     private DfeCredentials Credentials(FiscalProfile profile) =>
         new(

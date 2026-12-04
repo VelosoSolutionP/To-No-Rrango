@@ -1,5 +1,6 @@
 "use client";
 
+import { icmsOptions, isSimples, pisCofinsOptions, type TaxRegime } from "./fiscal-codes";
 import { confirmDialog, promptDialog } from "../Dialog";
 import { type FormEvent, useState } from "react";
 import { formatBRL, type AdminHttp } from "@/lib/admin-api";
@@ -33,7 +34,7 @@ interface FiscalProfile {
   cityIbgeCode: string;
   series: number;
   nextNumber: number;
-  taxRegime: "LucroPresumido" | "LucroReal";
+  taxRegime: TaxRegime;
   accountantName: string | null;
   accountantCpf: string | null;
   accountantCrc: string | null;
@@ -133,7 +134,7 @@ function readFileBase64(file: File): Promise<string> {
   });
 }
 
-function ProductRow({ product, onSave, busy }: { product: FiscalProduct; onSave: (product: FiscalProduct) => void; busy: boolean }) {
+function ProductRow({ product, regime, onSave, busy }: { product: FiscalProduct; regime: TaxRegime | undefined; onSave: (product: FiscalProduct) => void; busy: boolean }) {
   const [draft, setDraft] = useState(product);
   const edit = (field: keyof FiscalProduct, value: string) => setDraft({ ...draft, [field]: value });
   const rate = (field: "icmsRate" | "pisRate" | "cofinsRate", label: string) => (
@@ -154,9 +155,9 @@ function ProductRow({ product, onSave, busy }: { product: FiscalProduct; onSave:
       <td><input aria-label={`NCM de ${product.name}`} className="fiscal-input" inputMode="numeric" onChange={(event) => edit("ncm", event.target.value)} value={draft.ncm ?? ""} /></td>
       <td><input aria-label={`CFOP de ${product.name}`} className="fiscal-input" inputMode="numeric" list="fx-cfop" onChange={(event) => edit("cfop", event.target.value)} value={draft.cfop ?? ""} /></td>
       <td><input aria-label={`CEST de ${product.name}`} className="fiscal-input" inputMode="numeric" onChange={(event) => edit("cest", event.target.value)} value={draft.cest ?? ""} /></td>
-      {code("icmsCst", "CST de ICMS", ["00", "40", "41", "60"])}
+      {code("icmsCst", isSimples(regime) ? "CSOSN" : "CST de ICMS", icmsOptions(regime).map(([value]) => value))}
       {rate("icmsRate", "Alíquota de ICMS")}
-      {code("pisCofinsCst", "CST de PIS e COFINS", ["01", "02", "04", "06", "07", "08", "09"])}
+      {code("pisCofinsCst", "CST de PIS e COFINS", pisCofinsOptions(regime))}
       {rate("pisRate", "Alíquota de PIS")}
       {rate("cofinsRate", "Alíquota de COFINS")}
       <td className="table-actions"><button className="link-button" disabled={busy} onClick={() => onSave(draft)} type="button">Salvar</button></td>
@@ -398,7 +399,7 @@ export function Fiscal({ http, establishmentId, modules, onOpenInventory, draft 
       />
 
       {view === "received" && hasNfce ? <ReceivedNotesView establishmentId={establishmentId} http={http} onOpenInventory={(xml) => onOpenInventory(xml)} /> : null}
-      {view === "manual" && hasNfce ? <ManualNoteForm draft={draft} establishmentId={establishmentId} http={http} onIssued={() => void overview.reload()} tables={tables.data ?? null} /> : null}
+      {view === "manual" && hasNfce ? <ManualNoteForm draft={draft} key={data?.profile?.taxRegime ?? "sem-regime"} regime={data?.profile?.taxRegime} establishmentId={establishmentId} http={http} onIssued={() => void overview.reload()} tables={tables.data ?? null} /> : null}
       {view === "review" && hasNfce ? <FiscalReviewView establishmentId={establishmentId} http={http} /> : null}
       {view === "closing" && hasNfce ? <AccountantPackageView establishmentId={establishmentId} http={http} /> : null}
       {view === "tables" ? <FiscalTablesView tables={tables.data ?? null} /> : null}
@@ -483,6 +484,8 @@ export function Fiscal({ http, establishmentId, modules, onOpenInventory, draft 
               <option disabled value="">Selecione</option>
               <option value="LucroPresumido">Lucro Presumido</option>
               <option value="LucroReal">Lucro Real</option>
+              <option value="SimplesNacional">Simples Nacional</option>
+              <option value="Mei">MEI</option>
             </select>
           </label>
           <Input defaultValue={profile?.legalName} label="Razão social *" maxLength={60} name="legalName" required wide />
@@ -518,7 +521,7 @@ export function Fiscal({ http, establishmentId, modules, onOpenInventory, draft 
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead><tr><th>Produto</th><th>NCM</th><th>CFOP</th><th>CEST</th><th>CST ICMS</th><th>% ICMS</th><th>CST PIS/COFINS</th><th>% PIS</th><th>% COFINS</th><th /></tr></thead>
-              <tbody>{data.products.map((product) => <ProductRow busy={action.busy} key={product.menuItemId} onSave={saveProduct} product={product} />)}</tbody>
+              <tbody>{data.products.map((product) => <ProductRow regime={profile?.taxRegime} busy={action.busy} key={product.menuItemId} onSave={saveProduct} product={product} />)}</tbody>
             </table>
           </div>
         </article>
@@ -606,7 +609,8 @@ export function Fiscal({ http, establishmentId, modules, onOpenInventory, draft 
         </article>
       ) : null}
 
-      {view === "duties" && profile && (hasSintegra || hasSped) ? (
+      {view === "duties" && isSimples(profile?.taxRegime) ? <p className="muted">No Simples e no MEI não há SINTEGRA nem SPED por aqui: o DAS e as declarações ficam com a contadora.</p> : null}
+      {view === "duties" && profile && !isSimples(profile.taxRegime) && (hasSintegra || hasSped) ? (
         <form className="card module-form" onSubmit={(event) => event.preventDefault()}>
           <Input label="Mês *" name="period" required type="month" />
           {hasSped ? <Input inputMode="decimal" label="Saldo credor anterior de ICMS (R$)" name="previousCredit" /> : null}

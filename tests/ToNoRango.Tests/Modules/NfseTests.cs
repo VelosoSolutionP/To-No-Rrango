@@ -71,6 +71,36 @@ public class NfseTests
         values.Descendants(Ns + "pAliq").Single().Value.ShouldBe("3.00");
     }
 
+    [Theory]
+    [InlineData(TaxRegime.SimplesNacional, false, "3", "1", null)]
+    [InlineData(TaxRegime.SimplesNacional, true, "3", "1", "3.00")]
+    [InlineData(TaxRegime.Mei, false, "2", null, null)]
+    public void Dps_do_Simples_e_do_MEI(TaxRegime regime, bool withheld, string option, string? apuration, string? rate)
+    {
+        var profile = Profile();
+        profile.SetRegime(regime);
+        var note = new ServiceInvoice(Tenant, Store, "os-3", 7, 41, 2, NfseXml.DpsId("3118601", profile.Cnpj, 7, 41), "11444777000161", "Cliente SA", "010101", "Dev", 150000, 3m, withheld, new DateOnly(2026, 11, 12), DateTimeOffset.UtcNow);
+
+        var xml = XDocument.Parse(NfseXml.Dps(profile, note, Request(withheld: withheld) with { SimplesTotalTaxRate = 6m }, DateTimeOffset.UtcNow));
+        var taxRegime = xml.Descendants(Ns + "regTrib").Single();
+
+        taxRegime.Elements().Select(element => element.Name.LocalName)
+            .ShouldBe(apuration is null ? ["opSimpNac", "regEspTrib"] : ["opSimpNac", "regApTribSN", "regEspTrib"]);
+        taxRegime.Element(Ns + "opSimpNac")!.Value.ShouldBe(option);
+        xml.Descendants(Ns + "pAliq").SingleOrDefault()?.Value.ShouldBe(rate);
+        (xml.Descendants(Ns + "pAliq").Any()).ShouldBe(rate is not null);
+        xml.Descendants(Ns + "totTrib").Single().Elements().Single().Name.LocalName.ShouldBe(regime == TaxRegime.Mei ? "indTotTrib" : "pTotTribSN");
+    }
+
+    [Fact]
+    public void Retencao_de_iss_segue_o_regime()
+    {
+        NfseXml.CheckRegime(TaxRegime.Mei, Request(withheld: true))!.ShouldContain("MEI");
+        NfseXml.CheckRegime(TaxRegime.SimplesNacional, Request(rate: null, withheld: true))!.ShouldContain("alíquota");
+        NfseXml.CheckRegime(TaxRegime.SimplesNacional, Request(rate: null)).ShouldBeNull();
+        NfseXml.CheckRegime(TaxRegime.LucroPresumido, Request(withheld: true)).ShouldBeNull();
+    }
+
     [Fact]
     public void Sem_aliquota_o_pAliq_fica_de_fora_e_cpf_vira_CPF()
     {

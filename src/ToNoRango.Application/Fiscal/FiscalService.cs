@@ -208,7 +208,14 @@ public sealed class FiscalService(
                 productData.Add(tax);
             }
 
-            tax.Update(request.Ncm, request.Cfop, request.Cest, request.IcmsCst, request.IcmsRate, request.PisCofinsCst, request.PisRate, request.CofinsRate);
+            // Told at once, while the person is editing, instead of only when the first sale is invoiced.
+            if ((await profiles.FirstOrDefaultAsync(candidate => candidate.EstablishmentId == establishmentId, cancellationToken))?.TaxRegime is { } regime
+                && FiscalRegimes.Check(regime, FiscalDocument.NfceModel, (request.IcmsCst ?? string.Empty).Trim(), (request.Cfop ?? string.Empty).Replace(".", string.Empty).Trim()) is { } why)
+            {
+                return Result<FiscalProductDto>.Failure(AppErrors.Validation(why));
+            }
+
+            tax.Update(request.Ncm, request.Cfop!, request.Cest, request.IcmsCst!, request.IcmsRate, request.PisCofinsCst, request.PisRate, request.CofinsRate);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return ToProduct(item, tax);
         });
@@ -269,6 +276,15 @@ public sealed class FiscalService(
                 return Result<FiscalDocumentDto>.Failure(AppErrors.Conflict(
                     "fiscal.product_incomplete",
                     $"Preencha a tributação de: {string.Join(", ", missing)}."));
+            }
+
+            var mismatch = order.Items
+                .Select(item => FiscalRegimes.Check(profile.TaxRegime.Value, FiscalDocument.NfceModel, taxes[item.MenuItemId].IcmsCst, taxes[item.MenuItemId].Cfop) is { } why ? $"{item.Name}: {why}" : null)
+                .FirstOrDefault(why => why is not null);
+
+            if (mismatch is not null)
+            {
+                return Result<FiscalDocumentDto>.Failure(AppErrors.Conflict("fiscal.regime_mismatch", $"Revise a tributação antes de emitir. {mismatch}"));
             }
 
             var now = clock.GetUtcNow();
@@ -342,6 +358,11 @@ public sealed class FiscalService(
             if (profile is null || profile.TaxRegime is null)
             {
                 return Result<FiscalFileDto>.Failure(AppErrors.Conflict("fiscal.profile_missing", "Preencha os dados do emitente com o regime tributário."));
+            }
+
+            if (profile.TaxRegime.Value.IsSimples())
+            {
+                return Result<FiscalFileDto>.Failure(AppErrors.Conflict("fiscal.simples_no_files", "SINTEGRA e SPED deste sistema atendem Lucro Presumido e Real. No Simples e no MEI as declarações ficam com a contadora."));
             }
 
             if (kind != FiscalFileKind.Sintegra && !profile.HasAccounting)

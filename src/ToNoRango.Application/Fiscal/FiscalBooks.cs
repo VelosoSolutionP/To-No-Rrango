@@ -185,6 +185,13 @@ public sealed class FiscalBooksService(
             var bought = entries.Sum(note => note.Total);
             var taxes = new List<FiscalTaxLine>();
 
+            // Simples and MEI pay a single guide computed outside the notes: only the totals are shown.
+            if (regime.IsSimples())
+            {
+                warnings.Add($"No {regime.Label()} o imposto sai em guia única (DAS), calculada pela contadora no portal do governo. Aqui vão só os totais das notas.");
+                return new FiscalAssessmentDto(request.Year, request.Month, regime.Label(), revenue, bought, exits.Count, entries.Count, taxes, ByCfop(notes), warnings);
+            }
+
             var icmsDebits = exits.Sum(note => note.Icms);
             var icmsCredits = entries.Sum(note => note.Icms) + Math.Max(0, request.PreviousIcmsCreditInCents);
             taxes.Add(new FiscalTaxLine("ICMS", "ICMS próprio", icmsDebits, icmsCredits, icmsDebits - icmsCredits,
@@ -265,7 +272,7 @@ public sealed class FiscalBooksService(
             return new FiscalAssessmentDto(
                 request.Year,
                 request.Month,
-                regime == TaxRegime.LucroReal ? "Lucro Real" : "Lucro Presumido",
+                regime.Label(),
                 revenue,
                 bought,
                 exits.Count,

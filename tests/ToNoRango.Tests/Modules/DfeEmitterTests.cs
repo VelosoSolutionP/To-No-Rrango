@@ -68,6 +68,102 @@ public class DfeEmitterTests
         return DfeService.BuildIssue(profile, document, order, taxes, recipient, Now, new DfeCredentials(pfx, password, "1", "0123456789ABCDEF0123456789ABCDEF"));
     }
 
+    private static DfeIssue SimplesIssue(TaxRegime regime, int model, string code, NfeRecipientRequest? recipient = null)
+    {
+        var issue = Issue(model, recipient);
+        return issue with
+        {
+            Issuer = issue.Issuer with { Regime = regime },
+            Lines = issue.Lines.Select(line => line with { IcmsCst = code, IcmsRate = 0, Cfop = "5102", Cest = null }).ToList(),
+        };
+    }
+
+    [Theory]
+    [InlineData(TaxRegime.SimplesNacional, 65, "102", "1")]
+    [InlineData(TaxRegime.SimplesNacional, 65, "500", "1")]
+    [InlineData(TaxRegime.SimplesNacional, 65, "400", "1")]
+    [InlineData(TaxRegime.Mei, 65, "102", "4")]
+    [InlineData(TaxRegime.Mei, 65, "300", "4")]
+    public void SimplesEMei_NfceValidaNoEsquemaOficial(TaxRegime regime, int model, string code, string crt)
+    {
+        var result = Emitter().Sign(SimplesIssue(regime, model, code));
+
+        Assert.Contains($"<CRT>{crt}</CRT>", result.Xml);
+        Assert.Contains($"<CSOSN>{code}</CSOSN>", result.Xml);
+        Assert.Contains("<PISOutr><CST>49</CST>", result.Xml);
+        Assert.Contains("<vICMS>0.00</vICMS>", result.Xml);
+        Assert.Contains("<vPIS>0.00</vPIS>", result.Xml);
+        AssertSignatureValid(result.Xml!);
+    }
+
+    [Fact]
+    public void Simples_NfeValidaNoEsquemaOficial()
+    {
+        var recipient = new NfeRecipientRequest("52998224725", "Ana Cliente", null, "Rua A", "10", "Centro", "3118601", "Contagem", "MG", "32000000", null);
+        var result = Emitter().Sign(SimplesIssue(TaxRegime.SimplesNacional, 55, "102", recipient));
+
+        Assert.Contains("<CRT>1</CRT>", result.Xml);
+        AssertSignatureValid(result.Xml!);
+    }
+
+    [Theory]
+    [InlineData(TaxRegime.LucroPresumido, 65, "102", "5102", false)]
+    [InlineData(TaxRegime.LucroPresumido, 65, "00", "5102", true)]
+    [InlineData(TaxRegime.SimplesNacional, 65, "00", "5102", false)]
+    [InlineData(TaxRegime.SimplesNacional, 65, "500", "5405", true)]
+    [InlineData(TaxRegime.Mei, 65, "500", "5405", false)]
+    [InlineData(TaxRegime.Mei, 65, "102", "5405", false)]
+    [InlineData(TaxRegime.Mei, 65, "400", "5102", false)]
+    [InlineData(TaxRegime.Mei, 55, "400", "6102", true)]
+    public void CodigosPorRegime(TaxRegime regime, int model, string code, string cfop, bool accepted) =>
+        Assert.Equal(accepted, FiscalRegimes.Check(regime, model, code, cfop) is null);
+
+    [Theory]
+    [InlineData(65)]
+    [InlineData(55)]
+    public void RegimeNormal_DestacaIbsECbsEm2026(int model)
+    {
+        var recipient = model == 55 ? new NfeRecipientRequest("52998224725", "Ana Cliente", null, "Rua A", "10", "Centro", "3118601", "Contagem", "MG", "32000000", null) : null;
+        var result = Emitter().Sign(Issue(model, recipient));
+
+        var document = new XmlDocument();
+        document.LoadXml(result.Xml!);
+        var items = document.GetElementsByTagName("det").Cast<XmlElement>().Select(item => (XmlElement)item.GetElementsByTagName("IBSCBS")[0]!).ToList();
+        decimal Value(XmlElement parent, string tag) => decimal.Parse(parent.GetElementsByTagName(tag)[0]!.InnerText, System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal(2, items.Count);
+        Assert.All(items, item =>
+        {
+            var taxBase = Value(item, "vBC");
+            var line = (XmlElement)item.ParentNode!.ParentNode!;
+            var others = new[] { "vICMS", "vPIS", "vCOFINS" }.Where(tag => line.GetElementsByTagName(tag).Count > 0).Sum(tag => Value(line, tag));
+            var discount = line.GetElementsByTagName("vDesc").Count > 0 ? Value(line, "vDesc") : 0;
+
+            Assert.Equal(Value(line, "vProd") - discount - others, taxBase);
+            Assert.Equal(Math.Round(taxBase * 0.009m, 2, MidpointRounding.AwayFromZero), Value(item, "vCBS"));
+            Assert.Equal(Math.Round(taxBase * 0.001m, 2, MidpointRounding.AwayFromZero), Value(item, "vIBSUF"));
+        });
+
+        var total = (XmlElement)document.GetElementsByTagName("IBSCBSTot")[0]!;
+        Assert.Equal(items.Sum(item => Value(item, "vBC")), Value(total, "vBCIBSCBS"));
+        Assert.Equal(items.Sum(item => Value(item, "vCBS")), Value(total, "vCBS"));
+        AssertSignatureValid(result.Xml!);
+    }
+
+    [Theory]
+    [InlineData(TaxRegime.SimplesNacional, 2026)]
+    [InlineData(TaxRegime.Mei, 2026)]
+    [InlineData(TaxRegime.LucroReal, 2027)]
+    public void IbsECbs_NaoVaoNoSimplesNemSemAliquotaDefinida(TaxRegime regime, int year) =>
+        Assert.Null(FiscalRegimes.IbsCbs(regime, new DateTimeOffset(year, 6, 1, 12, 0, 0, TimeSpan.FromHours(-3))));
+
+    [Fact]
+    public void SefazForaDoAr_ContaComoSemResposta_MesmoEmbrulhada()
+    {
+        Assert.True(ZeusDfeEmitter.IsCommunication(new AggregateException(new HttpRequestException("sem rede"))));
+        Assert.False(ZeusDfeEmitter.IsCommunication(new AggregateException(new InvalidOperationException("defeito"))));
+    }
+
     private static ZeusDfeEmitter Emitter() => new(NullLogger<ZeusDfeEmitter>.Instance);
 
     private static void AssertSignatureValid(string xml)

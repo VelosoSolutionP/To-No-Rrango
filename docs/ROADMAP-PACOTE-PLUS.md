@@ -53,10 +53,13 @@ Definido pelo dono: **o fornecedor preenche e anexa um documento**; o sistema co
 - **FEITO:** Gestão > Contabilidade (nome, e-mail, WhatsApp, sistema usado), lembrete na Visão geral, convite automático ao portal quando a loja tem o módulo fiscal.
 - **FEITO:** fechamento mensal em planilha (vendas, por dia, formas de pagamento, compras e XML de compras) por link próprio, para qualquer regime; envio sozinho no dia escolhido (desligado até a loja marcar).
 - **FEITO:** demonstrativo das guias para conferência dentro do pacote fiscal (Lucro Presumido/Real).
-- **Falta:** configurar o envio de e-mail no servidor; homologar NFC-e com certificado A1; exportação no layout do sistema da contadora; decidir fiscal para Simples/MEI.
+- **FEITO em 2026-12-04:** fiscal aberto para **Simples Nacional e MEI** (CSOSN na NFC-e e NF-e, validado no esquema oficial; NFS-e com as opções de ME/EPP e MEI). SINTEGRA e SPED seguem só para Presumido e Real.
+- **FEITO em 2026-12-04:** **IBS e CBS de 2026** (0,9% e 0,1%, CST 000, cClassTrib 000001) na NFC-e e NF-e de Presumido e Real pelo certificado A1.
+- **Falta no IBS/CBS (antes de janeiro de 2027):** alíquotas de 2027; Simples/MEI em 2027; classificação por produto (cesta básica, bares e restaurantes, a confirmar com a contadora); caminho ACBr.
+- **Falta:** configurar o envio de e-mail no servidor; homologar NFC-e, NF-e e NFS-e com certificado A1 (a NFS-e não tem esquema no projeto: só a homologação confirma); exportação no layout do sistema da contadora.
 - **No cadastro da loja**, perguntar: nome da contadora, e-mail, WhatsApp e **qual sistema ela usa**. Gera convite automático para o portal `/contador`.
 - **Entrega mensal automática** ao contador: pacote de XMLs, relatório de vendas, SPED quando o regime exigir. Já existe `accountant-package`; falta agendar e mandar sozinho.
-- **Guias:** o sistema calcula e gera o demonstrativo para o contador conferir. A emissão oficial da guia (DAS, DARF) continua com a contadora ou com o sistema dela. Não prometo gerar guia paga sem ela.
+- **Guias:** o sistema calcula e gera o demonstrativo para o contador conferir (Presumido e Real; o DAS do Simples é da contadora). A emissão oficial da guia (DAS, DARF) continua com a contadora ou com o sistema dela. Não prometo gerar guia paga sem ela.
 - **Conectores por sistema contábil:** exportação nos layouts que cada sistema importa, feita um por vez conforme descobrirmos qual a contadora usa.
 - **Fiscal continua módulo à parte**, como o dono definiu. Pré-requisito para vender: validar NFC-e na homologação com certificado A1.
 

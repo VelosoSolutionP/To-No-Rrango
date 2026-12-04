@@ -1,5 +1,7 @@
 "use client";
 
+import { icmsOptions, isSimples, pisCofinsOptions, taxDefaults, type TaxRegime } from "./fiscal-codes";
+
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { AdminHttp } from "@/lib/admin-api";
 import type { PublicMenu } from "@/lib/types";
@@ -72,6 +74,7 @@ export function GtinImport({
   hasFiscal,
   onClose,
   onImported,
+  regime,
 }: {
   http: AdminHttp;
   base: string;
@@ -79,6 +82,7 @@ export function GtinImport({
   hasFiscal: boolean;
   onClose: () => void;
   onImported: () => Promise<void>;
+  regime: TaxRegime | null | undefined;
 }) {
   const [job, setJob] = useState<ImportJob | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -230,12 +234,9 @@ export function GtinImport({
                   <div className="field-row">
                     <label className="field"><span>CFOP *</span><input defaultValue="5102" inputMode="numeric" maxLength={4} name="cfop" required /></label>
                     <label className="field">
-                      <span>CST ICMS</span>
-                      <select defaultValue="00" name="icmsCst">
-                        <option value="00">00 · Tributada integralmente</option>
-                        <option value="40">40 · Isenta</option>
-                        <option value="41">41 · Não tributada</option>
-                        <option value="60">60 · ICMS cobrado por ST</option>
+                      <span>{isSimples(regime) ? "CSOSN" : "CST ICMS"}</span>
+                      <select defaultValue={taxDefaults(regime).icmsCst} key={regime ?? ""} name="icmsCst">
+                        {icmsOptions(regime).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     </label>
                   </div>
@@ -243,14 +244,14 @@ export function GtinImport({
                     <label className="field"><span>Alíquota ICMS (%)</span><input defaultValue="" inputMode="decimal" name="icmsRate" /></label>
                     <label className="field">
                       <span>CST PIS/COFINS</span>
-                      <select defaultValue="01" name="pisCofinsCst">
-                        {["01", "02", "04", "06", "07", "08", "09"].map((code) => <option key={code} value={code}>{code}</option>)}
+                      <select defaultValue={taxDefaults(regime).pisCofinsCst} key={regime ?? ""} name="pisCofinsCst">
+                        {pisCofinsOptions(regime).map((code) => <option key={code} value={code}>{code}</option>)}
                       </select>
                     </label>
                   </div>
                   <div className="field-row">
-                    <label className="field"><span>Alíquota PIS (%)</span><input defaultValue="0,65" inputMode="decimal" name="pisRate" /></label>
-                    <label className="field"><span>Alíquota COFINS (%)</span><input defaultValue="3" inputMode="decimal" name="cofinsRate" /></label>
+                    <label className="field"><span>Alíquota PIS (%)</span><input defaultValue={taxDefaults(regime).pisRate} inputMode="decimal" key={`pis-${regime}`} name="pisRate" /></label>
+                    <label className="field"><span>Alíquota COFINS (%)</span><input defaultValue={taxDefaults(regime).cofinsRate} inputMode="decimal" key={`cofins-${regime}`} name="cofinsRate" /></label>
                   </div>
                 </>
               ) : null}
