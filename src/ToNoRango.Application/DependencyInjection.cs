@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<ToNoRango.Application.Orders.DeliveryEstimateService>();
         services.AddScoped<ToNoRango.Application.Orders.OrderPhotoService>();
         services.AddSingleton<ToNoRango.Application.Orders.KitchenFrames>();
+        services.AddScoped<ToNoRango.Application.Inventory.QuotationService>();
         services.AddScoped<ToNoRango.Application.Orders.KitchenCameraService>();
         services.AddScoped<NfeImportService>();
         services.AddScoped<FiscalService>();

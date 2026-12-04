@@ -325,6 +325,36 @@ internal static class ModuleEndpoints
         group.MapPut("/items/{itemId:guid}/recipe", async (Guid itemId, IReadOnlyList<RecipeLineRequest> request, InventoryService service, CancellationToken ct) =>
             (await service.SetRecipeAsync(itemId, request, ct)).ToHttpResult());
 
+        group.MapGet($"{Establishment}/quotations", async (Guid establishmentId, QuotationService service, CancellationToken ct) =>
+            (await service.ListAsync(establishmentId, ct)).ToHttpResult());
+        group.MapGet($"{Establishment}/quotations/savings", async (Guid establishmentId, QuotationService service, CancellationToken ct) =>
+            (await service.SavingsAsync(establishmentId, ct)).ToHttpResult());
+        group.MapGet($"{Establishment}/quotations/suggestion", async (Guid establishmentId, QuotationService service, CancellationToken ct) =>
+            (await service.SuggestAsync(establishmentId, ct)).ToHttpResult());
+        group.MapPost($"{Establishment}/quotations", async (Guid establishmentId, CreateQuotationRequest request, QuotationService service, CancellationToken ct) =>
+            (await service.CreateAsync(establishmentId, request, ct)).ToHttpResult());
+        group.MapGet($"{Establishment}/quotations/{{quotationId:guid}}", async (Guid establishmentId, Guid quotationId, QuotationService service, CancellationToken ct) =>
+            (await service.GetAsync(establishmentId, quotationId, ct)).ToHttpResult());
+        group.MapPost($"{Establishment}/quotations/{{quotationId:guid}}/award", async (Guid establishmentId, Guid quotationId, AwardRequest request, QuotationService service, CancellationToken ct) =>
+            (await service.AwardAsync(establishmentId, quotationId, request, ct)).ToHttpResult());
+        group.MapPost($"{Establishment}/quotations/{{quotationId:guid}}/cancel", async (Guid establishmentId, Guid quotationId, QuotationService service, CancellationToken ct) =>
+            (await service.CancelAsync(establishmentId, quotationId, ct)).ToHttpResult());
+        group.MapPost($"{Establishment}/quotation-bids/{{bidId:guid}}/reopen", async (Guid establishmentId, Guid bidId, QuotationService service, CancellationToken ct) =>
+            (await service.ReopenAsync(establishmentId, bidId, ct)).ToHttpResult());
+        group.MapGet($"{Establishment}/quotation-bids/{{bidId:guid}}/document", async (Guid establishmentId, Guid bidId, HttpContext http, QuotationService service, CancellationToken ct) =>
+        {
+            var result = await service.DocumentAsync(establishmentId, bidId, ct);
+
+            if (result.IsFailure)
+            {
+                return result.ToHttpResult();
+            }
+
+            // A file from outside: always downloaded, never rendered by the browser.
+            http.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+        });
+
         group.MapGet($"{Establishment}/purchases", async (Guid establishmentId, InventoryService service, CancellationToken ct) =>
             (await service.ListPurchasesAsync(establishmentId, ct)).ToHttpResult());
 

@@ -551,3 +551,31 @@ kbd { display: inline-block; min-width: 26px; padding: 2px 6px; margin: 0 2px; b
 /* On the TV the camera keeps sending, but takes almost no room. */
 .kitchen2.is-tv .kitchen-camera p, .kitchen2.is-tv .kitchen-camera-tools { display: none; }
 .kitchen2.is-tv .kitchen-camera-preview { max-width: 140px; }
+
+.quote-savings { padding: 18px; display: grid; gap: 12px; }
+.quote-savings-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.quote-savings-head strong, .quote-plan > strong { display: block; font-size: 32px; }
+.quote-savings-months { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.quote-savings-months li { display: grid; grid-template-columns: 70px 1fr 100px; gap: 10px; align-items: center; }
+.quote-savings-months li > span:last-child { text-align: right; }
+.quote-savings-months i { display: block; height: 10px; border-radius: 6px; background: rgba(127, 127, 127, .18); overflow: hidden; }
+.quote-savings-months b { display: block; height: 100%; background: #35c98a; }
+.quote-savings-note { font-size: 12px; margin: 0; }
+.quote-row { display: grid; gap: 4px; padding: 14px 16px; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.quote-form { display: grid; gap: 12px; padding: 18px; }
+.quote-form > label:not(.quote-check) { display: grid; gap: 6px; }
+.quote-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.quote-line { display: grid; grid-template-columns: minmax(0, 1fr) 90px 70px auto; gap: 8px; }
+.quote-line input { min-width: 0; width: 100%; }
+.quote-check { display: flex; gap: 8px; align-items: center; }
+.quote-form .quote-check input { width: auto; }
+.quote-plan, .quote-bid, .quote-messages { padding: 16px; display: grid; gap: 8px; }
+.quote-saved { color: #35c98a; margin: 0; font-weight: 700; }
+.quote-table { padding: 12px; overflow-x: auto; }
+.quote-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.quote-table th, .quote-table td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(127, 127, 127, .25); vertical-align: top; }
+.quote-table td b, .quote-table td s, .quote-table td small { display: block; }
+.quote-table td.is-best { background: rgba(53, 201, 138, .14); }
+.quote-table small.is-warn { color: var(--warn); }
+.quote-bid pre { white-space: pre-wrap; margin: 0; font-size: 12px; }
+.quote-bid > div:first-child { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }

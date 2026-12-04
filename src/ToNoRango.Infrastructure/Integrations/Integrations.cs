@@ -28,6 +28,8 @@ public sealed class AppUrls(IConfiguration configuration) : IAppUrls
 
     public string MenuUrl(string slug) => $"{_web}/menu/{slug}";
 
+    public string QuotationUrl(string token) => $"{_web}/cotacao/{token}";
+
     public string CourierUrl(string token) => $"{_web}/entrega/{token}";
 
     public string AccountantPortalUrl() => $"{_web}/contador";

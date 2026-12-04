@@ -319,6 +319,51 @@ public sealed class KitchenCameraSettingsConfiguration : IEntityTypeConfiguratio
     }
 }
 
+public sealed class QuotationConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Inventory.Quotation>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Inventory.Quotation> builder)
+    {
+        builder.ToTable("quotations", "inventory");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.Property(item => item.Title).HasMaxLength(120).IsRequired();
+        builder.Property(item => item.LinesJson).HasColumnType("text").IsRequired();
+        builder.Ignore(item => item.Lines);
+        builder.Property<uint>("xmin").IsRowVersion();
+        builder.HasIndex(item => new { item.EstablishmentId, item.CreatedAt });
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
+public sealed class QuotationBidConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Inventory.QuotationBid>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Inventory.QuotationBid> builder)
+    {
+        builder.ToTable("quotation_bids", "inventory");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.Property(item => item.SupplierName).HasMaxLength(160).IsRequired();
+        builder.Property(item => item.Phone).HasMaxLength(30);
+        builder.Property(item => item.Token).HasMaxLength(48).IsRequired();
+        builder.Property(item => item.OffersJson).HasColumnType("text").IsRequired();
+        builder.Property(item => item.AskJson).HasColumnType("text");
+        builder.Property(item => item.Notes).HasMaxLength(500);
+        builder.Property(item => item.DocumentName).HasMaxLength(120);
+        builder.Property(item => item.DocumentType).HasMaxLength(100);
+        builder.Property(item => item.DocumentChecksJson).HasColumnType("text").IsRequired();
+        builder.Property(item => item.OrderText).HasColumnType("text");
+        builder.Ignore(item => item.Offers);
+        builder.Ignore(item => item.CurrentAsk);
+        builder.Ignore(item => item.DocumentChecks);
+        builder.Ignore(item => item.Terms);
+        builder.Ignore(item => item.HasLiveOffer);
+        builder.Property<uint>("xmin").IsRowVersion();
+        builder.HasIndex(item => item.Token).IsUnique();
+        builder.HasIndex(item => item.QuotationId);
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
 public sealed class CartDraftConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Marketing.CartDraft>
 {
     public void Configure(EntityTypeBuilder<ToNoRango.Domain.Marketing.CartDraft> builder)

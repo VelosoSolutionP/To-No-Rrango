@@ -60,6 +60,9 @@ public interface IAppUrls
 
     string MenuUrl(string slug);
 
+    /// <summary>The page where a supplier fills a quotation.</summary>
+    string QuotationUrl(string token) => $"/cotacao/{token}";
+
     /// <summary>The page the courier opens to share the location of one delivery.</summary>
     string CourierUrl(string token) => $"/entrega/{token}";
 

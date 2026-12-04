@@ -118,6 +118,8 @@ public sealed class ToNoRangoDbContext : DbContext
         ApplyTenantFilter<ToNoRango.Domain.Marketing.CashbackAccount>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Marketing.CashbackEntry>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Orders.KitchenCameraSettings>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Inventory.Quotation>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Inventory.QuotationBid>(modelBuilder);
         ApplyTenantFilter<KnowledgeGap>(modelBuilder);
         ApplyTenantFilter<FiscalNumberGap>(modelBuilder);
         ApplyTenantFilter<FiscalAuditEntry>(modelBuilder);

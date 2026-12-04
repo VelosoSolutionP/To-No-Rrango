@@ -106,6 +106,15 @@ export function createAdminHttp(session: Pick<AdminSession, "token">, prefix = "
     put: <T>(path: string, body: unknown) => send<T>("PUT", path, body),
     patch: <T>(path: string, body: unknown) => send<T>("PATCH", path, body),
     del: <T>(path: string) => send<T>("DELETE", path),
+    file: async (path: string): Promise<Blob> => {
+      const response = await fetch(`${API_BASE_URL}${prefix}${path}`, { headers: { Authorization: `Bearer ${session.token}` } });
+
+      if (!response.ok) {
+        throw new ApiError("Não foi possível baixar o arquivo.", response.status);
+      }
+
+      return response.blob();
+    },
     upload: async <T>(path: string, file: Blob): Promise<T> => {
       const form = new FormData();
       form.append("file", file, "foto.jpg");

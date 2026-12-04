@@ -37,16 +37,17 @@ Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]*
 - **Foto do pedido pronto** com 1 toque, que vai para a linha do tempo do cliente: **FEITO**.
 - **Câmera da cozinha ao vivo** (opcional, para quem quiser): **FEITO em 2026-12-03**. Descrição para o cliente: *"O seu cliente acompanha a cozinha enquanto o pedido dele está em preparo. Só funciona se a loja tiver um aparelho de vídeo que dê para conectar: celular, tablet ou notebook com câmera, ou webcam USB num computador. Câmera de segurança (DVR/IP) não conecta direto."* Imagens a cada 3 s, sem som e sem gravação, desligada até a loja ativar e declarar que avisou a equipe.
 
-### Onda 3: compras e cotação grátis por IA (todo nicho)
-Fluxo de um botão: **"Cotar o que está acabando"**.
-1. O sistema monta a lista a partir do estoque mínimo (ou o dono cola/fala uma lista).
-2. Envia o pedido de cotação a todos os fornecedores cadastrados pelo canal que cada um aceita (WhatsApp, e-mail, link de formulário).
-3. A IA lê as respostas (texto, áudio, PDF, planilha) e monta a **tabela comparativa**: preço unitário, prazo, mínimo, frete.
-4. O dono vê o **melhor combo** (menor total, ou menor prazo) e aperta **Comprar**: sai um pedido por fornecedor.
-5. **Importa o XML da NF-e de entrada**: dá entrada no estoque e atualiza o custo do produto sozinho.
-- Modelo novo: `Quotation`, `QuotationRequest` (por fornecedor), `QuotationOffer`. Reaproveita `Supplier` e `Purchase`.
-- Incluído no pacote Plus; a IA roda no ZEST conforme a regra "IA só dentro do ZEST".
-- **Fornecedores de BH e Grande BH [assumido: "atendentes" = fornecedores/atacadistas]:** começar por um cadastro curado de atacadistas e distribuidoras da região, todos pelo canal universal. API só onde existir e for confirmada (ver seção 5).
+### Onda 3: compras e cotação (CONCLUÍDA em 2026-12-03)
+Definido pelo dono: **o fornecedor preenche e anexa um documento**; o sistema confere, responde e negocia para baixo (5% já é aceitável, quanto mais melhor), usando o que os outros ofereceram **quando a loja permitir**.
+- Painel > Cotação: puxa o que está no estoque mínimo ou aceita itens digitados; manda o link por WhatsApp.
+- Fornecedor: preço por item, frete, prazos, pedido mínimo e **documento obrigatório** (PDF com texto, XLSX, CSV, XML, foto).
+- Conferência automática do documento (foto ou PDF digitalizado fica marcado para o dono conferir).
+- Negociação em até 3 rodadas (10%, 6%, 3% abaixo da referência). Preço nunca sobe. Só cita concorrência quando é verdade.
+- Melhor compra considerando frete e pedido mínimo; botão de comprar envia o pedido a cada fornecedor.
+- Economia do mês na Visão geral e na Cotação (só compra fechada, sem frete).
+- O negociador é por regras. **Pendente:** leitura de foto/áudio por IA, que pela regra "IA só dentro do ZEST" entra depois, pela interface de leitura de documento.
+- Entrada de estoque pela NF-e continua na tela Estoque.
+- **Fornecedores de BH e Grande BH:** cadastro curado ainda não feito.
 
 ### Onda 4: contador e fiscal prontos na assinatura
 - **No cadastro da loja**, perguntar: nome da contadora, e-mail, WhatsApp e **qual sistema ela usa**. Gera convite automático para o portal `/contador`.

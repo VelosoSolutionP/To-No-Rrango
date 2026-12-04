@@ -41,6 +41,7 @@ import { Fiscal } from "./modules/Fiscal";
 import type { ManualDraft } from "./modules/FiscalExtras";
 import { Kitchen } from "./modules/Kitchen";
 import { Radar } from "./modules/Radar";
+import { Quotations } from "./modules/Quotations";
 import { Coupons } from "./modules/Coupons";
 import { prepare } from "./ImageUpload";
 import { Compras } from "./modules/Compras";
@@ -53,7 +54,7 @@ import { Products } from "./modules/Products";
 import { Icon } from "./Icon";
 import { Settings } from "./modules/Settings";
 
-type Tab = "overview" | "orders" | "kitchen" | "tables" | "pdv" | "distribution" | "products" | "menu" | "customers" | "suppliers" | "inventory" | "finance" | "fiscal" | "reports" | "zest" | "radar" | "compras" | "coupons" | "integrations" | "settings";
+type Tab = "overview" | "orders" | "kitchen" | "tables" | "pdv" | "distribution" | "products" | "menu" | "customers" | "suppliers" | "inventory" | "finance" | "fiscal" | "reports" | "zest" | "radar" | "compras" | "coupons" | "quotes" | "integrations" | "settings";
 
 const roleName: Record<UserRole, string> = { Owner: "Dono", Manager: "Gerente", Attendant: "Atendente", Kitchen: "Cozinha" };
 
@@ -72,6 +73,7 @@ const tabs: Array<{ id: Tab; group: string; label: string; roles: UserRole[]; mo
   { id: "customers", group: "Cadastros", label: "Clientes", roles: ["Owner", "Manager", "Attendant"], modules: ["clientes"] },
   { id: "coupons", group: "Cadastros", label: "Cupons", roles: management, modules: ["pedidos"] },
   { id: "suppliers", group: "Cadastros", label: "Fornecedores", roles: management, modules: ["estoque"] },
+  { id: "quotes", group: "Gestão", label: "Cotação", roles: management, modules: ["estoque"] },
   { id: "inventory", group: "Gestão", label: "Estoque", roles: management, modules: ["estoque"] },
   { id: "finance", group: "Gestão", label: "Financeiro", roles: management, modules: ["financeiro"] },
   { id: "fiscal", group: "Gestão", label: "Fiscal", roles: management, modules: ["fiscal", "fiscal_nfce"] },
@@ -98,7 +100,7 @@ const products: Array<{ id: Product; label: string; icon: string }> = [
 const tabIcons: Record<Tab, string> = {
   overview: "overview", orders: "orders", kitchen: "kitchen", tables: "table", pdv: "pos", distribution: "truck",
   products: "box", menu: "menu", customers: "customers", suppliers: "parties",
-  inventory: "inventory", finance: "finance", fiscal: "fiscal", reports: "reports", zest: "zest", radar: "reports", compras: "finance", coupons: "menu", integrations: "plug", settings: "settings",
+  inventory: "inventory", finance: "finance", fiscal: "fiscal", reports: "reports", zest: "zest", radar: "reports", compras: "finance", coupons: "menu", quotes: "finance", integrations: "plug", settings: "settings",
 };
 
 function messageOf(error: unknown): string {
@@ -651,7 +653,7 @@ export function AdminClient() {
             {dataError && tab !== "orders" && tab !== "kitchen" && tab !== "menu" ? <p className="form-error">{dataError}</p> : null}
 
             {tab === "overview" && selectedEstablishment && http ? (
-              <Overview establishment={selectedEstablishment} http={http} modules={session.modules} onNavigate={goTo} orders={orders} />
+              <Overview canBuy={canManage && session.modules.includes("estoque")} establishment={selectedEstablishment} http={http} modules={session.modules} onNavigate={goTo} orders={orders} />
             ) : null}
 
             {tab === "orders" && hasEstablishment ? (
@@ -689,6 +691,7 @@ export function AdminClient() {
               </section>
             ) : null}
             {tab === "radar" && http ? <Radar http={http} /> : null}
+            {tab === "quotes" && hasEstablishment && http ? <Quotations establishmentId={selectedId} http={http} /> : null}
             {tab === "coupons" && hasEstablishment && http ? <Coupons establishmentId={selectedId} http={http} /> : null}
             {tab === "compras" && hasEstablishment && http ? <Compras establishmentId={selectedId} http={http} /> : null}
             {tab === "zest" && hasEstablishment && http ? <ZestIa establishmentId={selectedId} http={http} /> : null}

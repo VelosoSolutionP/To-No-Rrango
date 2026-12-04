@@ -1,6 +1,7 @@
 using ToNoRango.Application.Abstractions;
 using ToNoRango.Application.Catalog;
 using ToNoRango.Application.Delivery;
+using ToNoRango.Application.Inventory;
 using ToNoRango.Application.Orders;
 using ToNoRango.Application.Parties;
 using ToNoRango.Application.Payments;
@@ -58,6 +59,47 @@ internal static class PublicEndpoints
         })
         .RequireRateLimiting("camera")
         .AllowAnonymous();
+
+        var quotes = group.MapGroup("/quotes/{token}").RequireRateLimiting("public").AllowAnonymous();
+
+        quotes.MapGet(string.Empty, async (string token, QuotationService service, CancellationToken ct) =>
+            (await service.PageAsync(token, ct)).ToHttpResult());
+
+        quotes.MapPost("/proposal", async (string token, HttpRequest request, QuotationService service, CancellationToken ct) =>
+        {
+            if (request.ContentLength > SupplierDocument.MaxBytes + 100_000 || !request.HasFormContentType)
+            {
+                return Results.Problem(title: "quotation.invalid", detail: "Envie os preços e um arquivo de até 5 MB.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var form = await request.ReadFormAsync(ct);
+            SubmitBidRequest? proposal;
+
+            try
+            {
+                proposal = System.Text.Json.JsonSerializer.Deserialize<SubmitBidRequest>(form["proposal"].ToString(), System.Text.Json.JsonSerializerOptions.Web);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                proposal = null;
+            }
+
+            if (proposal is null || form.Files.GetFile("file") is not { Length: > 0 and <= SupplierDocument.MaxBytes } file)
+            {
+                return Results.Problem(title: "quotation.invalid", detail: "Preencha os preços e anexe o seu orçamento (até 5 MB).", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            return (await service.SubmitAsync(token, proposal, file.FileName, buffer.ToArray(), ct)).ToHttpResult();
+        })
+        .DisableAntiforgery();
+
+        quotes.MapPost("/counter", async (string token, CounterRequest request, QuotationService service, CancellationToken ct) =>
+            (await service.CounterAsync(token, request, ct)).ToHttpResult());
+
+        quotes.MapPost("/decline", async (string token, QuotationService service, CancellationToken ct) =>
+            (await service.DeclineAsync(token, ct)).ToHttpResult());
 
         group.MapGet("/media/{id:guid}", async (Guid id, HttpContext http, ToNoRango.Application.Media.MediaService media, CancellationToken cancellationToken) =>
         {

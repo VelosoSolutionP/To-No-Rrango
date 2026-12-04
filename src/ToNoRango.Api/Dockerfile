@@ -23,7 +23,7 @@ RUN mkdir -p /opt/voz \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 # ffmpeg transforma a fala do piper em nota de voz do WhatsApp (ogg/opus).
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg poppler-utils && rm -rf /var/lib/apt/lists/*
 COPY --from=voice /opt/piper /opt/piper
 COPY --from=voice /opt/voz /opt/voz
 ENV Voice__PiperPath=/opt/piper/piper \
