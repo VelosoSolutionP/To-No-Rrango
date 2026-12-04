@@ -41,6 +41,9 @@ class Api {
   Future<dynamic> post(String path, [Object? body]) => _send(() => _client.post(_uri(path), headers: _headers, body: jsonEncode(body ?? {})));
   Future<dynamic> patch(String path, Object body) => _send(() => _client.patch(_uri(path), headers: _headers, body: jsonEncode(body)));
 
+  Future<dynamic> put(String path, Object body) => _send(() => _client.put(_uri(path), headers: _headers, body: jsonEncode(body)));
+  Future<dynamic> delete(String path) => _send(() => _client.delete(_uri(path), headers: _headers));
+
   Future<dynamic> upload(String path, Uint8List bytes) => _send(() async {
     final request = http.MultipartRequest('POST', _uri(path))
       ..headers.addAll({if (token != null) 'Authorization': 'Bearer $token'})

@@ -1,0 +1,81 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'finance.dart';
+import 'inventory.dart';
+import 'kit.dart';
+import 'pos.dart';
+import 'products.dart';
+
+class Module {
+  const Module(this.group, this.label, this.icon, this.page, {this.roles = management, this.needs = const []});
+
+  final String group;
+  final String label;
+  final IconData icon;
+  final Widget Function(Panel panel) page;
+  final List<String> roles;
+
+  /// Any of these contracted modules opens the screen; empty means always.
+  final List<String> needs;
+
+  bool visible(Panel panel) => roles.contains(panel.role) && (needs.isEmpty || needs.any(panel.has));
+}
+
+const management = ['Owner', 'Manager'];
+const front = ['Owner', 'Manager', 'Attendant'];
+
+final modules = <Module>[
+  Module('Operação', 'Checkout', Icons.point_of_sale, CheckoutPage.new, roles: front, needs: ['pedidos']),
+  Module('Operação', 'Mesas', Icons.table_restaurant, TablesPage.new, roles: front, needs: ['pedidos']),
+  Module('Cadastros', 'Produtos', Icons.fastfood_outlined, ProductsPage.new, needs: ['cardapio']),
+  Module('Cadastros', 'Cardápio', Icons.menu_book, MenuAdminPage.new, needs: ['cardapio']),
+  Module('Gestão', 'Estoque', Icons.inventory_2_outlined, InventoryPage.new, needs: ['estoque']),
+  Module('Gestão', 'Financeiro', Icons.account_balance_wallet_outlined, FinancePage.new, needs: ['financeiro']),
+];
+
+/// Every screen of the system, grouped, with big buttons.
+class ModuleGrid extends StatelessWidget {
+  const ModuleGrid({super.key, required this.panel, required this.openWeb});
+
+  final Panel panel;
+  final VoidCallback openWeb;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = modules.where((m) => m.visible(panel)).toList();
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        for (final group in {for (final m in mine) m.group}) ...[
+          Heading(group),
+          GridView.extent(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            maxCrossAxisExtent: 130,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            children: [
+              for (final module in mine.where((m) => m.group == group))
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: InkWell(
+                    onTap: () => openPage<void>(context, module.page(panel)),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(module.icon, size: 32),
+                        const SizedBox(height: 8),
+                        Text(module.label, textAlign: TextAlign.center),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 16),
+        OutlinedButton.icon(onPressed: openWeb, icon: const Icon(Icons.open_in_browser), label: const Text('Módulos ainda só na web')),
+      ],
+    );
+  }
+}

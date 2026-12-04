@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../admin/kit.dart';
+import '../admin/modules.dart';
 import '../core/api.dart';
 import '../core/widgets.dart';
 import 'kitchen_view.dart';
@@ -20,7 +22,9 @@ class StoreHome extends StatefulWidget {
 
 class _StoreHomeState extends State<StoreHome> {
   late final _api = Api(token: widget.session['token'] as String, onUnauthorized: widget.onSignOut);
-  late int _tab = (widget.session['user'] as Json)['role'] == 'Kitchen' ? 1 : 0;
+  late final _role = (widget.session['user'] as Json)['role'] as String;
+  late int _tab = _role == 'Kitchen' ? 2 : 0;
+  List<String>? _modules;
   String? _establishmentId;
   final _seen = <String>{};
   bool _first = true;
@@ -39,6 +43,7 @@ class _StoreHomeState extends State<StoreHome> {
   }
 
   Future<({List<Json> stores, List<Json> orders})> _load() async {
+    _modules ??= (((await _api.get('/api/admin/me') as Json)['contract'] as Json)['modules'] as List).cast<String>();
     final stores = ((await _api.get('/api/admin/establishments')) as List).cast<Json>();
     if (stores.isEmpty) return (stores: stores, orders: <Json>[]);
     _establishmentId ??= stores.first['id'] as String;
@@ -54,18 +59,13 @@ class _StoreHomeState extends State<StoreHome> {
     return (stores: stores, orders: orders);
   }
 
+  void _openWeb() => launchUrl(Uri.parse('$apiUrl/admin'), mode: LaunchMode.externalApplication);
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(_tab == 0 ? 'Pedidos' : 'Cozinha'),
-      actions: [
-        IconButton(
-          tooltip: 'Painel completo no navegador',
-          icon: const Icon(Icons.open_in_browser),
-          onPressed: () => launchUrl(Uri.parse('$apiUrl/admin'), mode: LaunchMode.externalApplication),
-        ),
-        IconButton(tooltip: 'Sair', icon: const Icon(Icons.logout), onPressed: widget.onSignOut),
-      ],
+      title: Text(const ['Sistema', 'Pedidos', 'Cozinha'][_tab]),
+      actions: [IconButton(tooltip: 'Sair', icon: const Icon(Icons.logout), onPressed: widget.onSignOut)],
     ),
     body: Loader<({List<Json> stores, List<Json> orders})>(
       key: ValueKey(_establishmentId),
@@ -73,6 +73,8 @@ class _StoreHomeState extends State<StoreHome> {
       every: const Duration(seconds: 6),
       builder: (context, data, reload) {
         if (data.stores.isEmpty) return const Center(child: Text('Nenhuma loja neste usuário.'));
+        final store = data.stores.firstWhere((s) => s['id'] == _establishmentId, orElse: () => data.stores.first);
+        final panel = Panel(api: _api, store: store, role: _role, modules: _modules!);
         return Column(
           children: [
             if (data.stores.length > 1)
@@ -90,7 +92,11 @@ class _StoreHomeState extends State<StoreHome> {
                 ),
               ),
             Expanded(
-              child: _tab == 0 ? OrdersView(api: _api, orders: data.orders, reload: reload) : KitchenView(api: _api, orders: data.orders, reload: reload),
+              child: switch (_tab) {
+                0 => ModuleGrid(panel: panel, openWeb: _openWeb),
+                1 => OrdersView(api: _api, orders: data.orders, reload: reload),
+                _ => KitchenView(api: _api, orders: data.orders, reload: reload),
+              },
             ),
           ],
         );
@@ -100,6 +106,7 @@ class _StoreHomeState extends State<StoreHome> {
       selectedIndex: _tab,
       onDestinationSelected: (index) => setState(() => _tab = index),
       destinations: const [
+        NavigationDestination(icon: Icon(Icons.apps), label: 'Sistema'),
         NavigationDestination(icon: Icon(Icons.receipt_long), label: 'Pedidos'),
         NavigationDestination(icon: Icon(Icons.soup_kitchen), label: 'Cozinha'),
       ],

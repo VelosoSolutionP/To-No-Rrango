@@ -41,6 +41,7 @@ dependencies:
   url_launcher: ^6.3.3
   image_picker: ^1.2.4
   wakelock_plus: ^1.8.2
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:

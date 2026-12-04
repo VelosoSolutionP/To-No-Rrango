@@ -24,6 +24,12 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _refresh();
+    // Whoever works at the store goes straight to the system.
+    SessionStore.load()
+        .then((session) {
+          if (session != null && mounted) _open(const StoreGate());
+        })
+        .catchError((Object _) {});
   }
 
   @override
@@ -66,6 +72,12 @@ class _HomePageState extends State<HomePage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          OutlinedButton.icon(
+            onPressed: () => _open(const StoreGate()),
+            icon: const Icon(Icons.badge_outlined),
+            label: const Text('Sou da loja: abrir o sistema'),
+          ),
+          const SizedBox(height: 24),
           Text('Bateu a fome?', style: text.headlineMedium),
           const SizedBox(height: 4),
           const Text('Abra a loja pelo link que ela mandou.'),
@@ -111,8 +123,6 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
           ],
-          const SizedBox(height: 32),
-          OutlinedButton.icon(onPressed: () => _open(const StoreGate()), icon: const Icon(Icons.badge_outlined), label: const Text('Sou da loja')),
         ],
       ),
     );
