@@ -31,6 +31,7 @@ void main() {
   test('the store can be opened by link or short name', () {
     expect(storeSlug('https://to-no-rango.velososolution.com.br/menu/acai-do-veloso?x=1'), 'acai-do-veloso');
     expect(storeSlug(' Acai do Veloso '), 'acai-do-veloso');
+    expect(storeSlug('Açaí do  Veloso'), 'acai-do-veloso');
     expect(storeSlug('http://outro.com/qualquer'), isNull);
     expect(storeSlug(''), isNull);
   });

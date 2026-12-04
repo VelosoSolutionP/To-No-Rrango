@@ -25,7 +25,10 @@ String? storeSlug(String input) {
   if (text.isEmpty) return null;
   final fromLink = RegExp(r'/menu/([a-z0-9-]+)').firstMatch(text);
   if (fromLink != null) return fromLink.group(1);
-  text = text.replaceAll(' ', '-');
+  const accented = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const plain = 'aaaaaeeeeiiiiooooouuuucn';
+  text = text.split('').map((c) => accented.contains(c) ? plain[accented.indexOf(c)] : c).join();
+  text = text.replaceAll(RegExp(r'\s+'), '-');
   return RegExp(r'^[a-z0-9][a-z0-9-]*$').hasMatch(text) ? text : null;
 }
 
