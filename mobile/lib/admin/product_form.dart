@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import 'kit.dart';
+import 'photos.dart';
 import 'products.dart';
 import 'tax_codes.dart';
 
@@ -493,6 +494,14 @@ class _ProductFormState extends State<ProductForm> {
               },
               icon: const Icon(Icons.add_a_photo_outlined),
               label: Text(_image == null ? 'Colocar foto' : 'Trocar foto'),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                final url = await openPage<String>(context, PhotoSearchPage(widget.panel, _name.text));
+                if (url != null && mounted) setState(() => _image = url);
+              },
+              icon: const Icon(Icons.image_search),
+              label: const Text('Buscar foto real'),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

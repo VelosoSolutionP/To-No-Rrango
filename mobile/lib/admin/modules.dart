@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'accounting.dart';
+import 'camera_page.dart';
+import 'delivery.dart';
 import 'finance.dart';
 import 'inventory.dart';
 import 'kit.dart';
@@ -10,7 +12,9 @@ import 'pos.dart';
 import 'products.dart';
 import 'quotations.dart';
 import 'sales.dart';
+import 'settings.dart';
 import 'shopping.dart';
+import 'zest.dart';
 
 class Module {
   const Module(this.group, this.label, this.icon, this.page, {this.roles = management, this.needs = const []});
@@ -29,11 +33,14 @@ class Module {
 
 const management = ['Owner', 'Manager'];
 const front = ['Owner', 'Manager', 'Attendant'];
+const everyone = ['Owner', 'Manager', 'Attendant', 'Kitchen'];
 
 final modules = <Module>[
   Module('Operação', 'Visão geral', Icons.dashboard_outlined, OverviewPage.new, roles: front),
   Module('Operação', 'Checkout', Icons.point_of_sale, CheckoutPage.new, roles: front, needs: ['pedidos']),
   Module('Operação', 'Mesas', Icons.table_restaurant, TablesPage.new, roles: front, needs: ['pedidos']),
+  Module('Operação', 'Distribuição', Icons.delivery_dining, DeliveryPage.new, roles: front, needs: ['pedidos']),
+  Module('Operação', 'Câmera da cozinha', Icons.videocam_outlined, KitchenCameraPage.new, roles: everyone, needs: ['pedidos']),
   Module('Cadastros', 'Produtos', Icons.fastfood_outlined, ProductsPage.new, needs: ['cardapio']),
   Module('Cadastros', 'Cardápio', Icons.menu_book, MenuAdminPage.new, needs: ['cardapio']),
   Module('Cadastros', 'Clientes', Icons.people_outline, CustomersPage.new, roles: front, needs: ['clientes']),
@@ -44,8 +51,11 @@ final modules = <Module>[
   Module('Gestão', 'Financeiro', Icons.account_balance_wallet_outlined, FinancePage.new, needs: ['financeiro']),
   Module('Gestão', 'Contabilidade', Icons.calculate_outlined, AccountingPage.new),
   Module('Gestão', 'Avaliações', Icons.star_outline, RatingsPage.new, needs: ['pedidos']),
+  Module('Inteligência', 'WhatsApp', Icons.chat_outlined, WhatsAppPage.new, roles: front, needs: ['whatsapp', 'ia']),
+  Module('Inteligência', 'ZEST IA', Icons.smart_toy_outlined, ZestPage.new, needs: ['ia']),
   Module('Radar', 'Compras', Icons.shopping_cart_outlined, ShoppingPage.new),
   Module('Ajustes', 'Integrações', Icons.power_outlined, IntegrationsPage.new),
+  Module('Ajustes', 'Configurações', Icons.settings_outlined, SettingsPage.new),
 ];
 
 /// Every screen of the system, grouped, with big buttons.

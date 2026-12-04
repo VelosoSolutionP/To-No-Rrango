@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tonorango/admin/finance.dart';
 import 'package:tonorango/admin/inventory.dart';
 import 'package:tonorango/admin/kit.dart';
+import 'package:tonorango/admin/photos.dart';
+import 'package:tonorango/admin/settings.dart';
 import 'package:tonorango/admin/tax_codes.dart';
 
 void main() {
@@ -42,5 +44,18 @@ void main() {
     expect(taxDefaults('SimplesNacional').icms, '102');
     expect(icmsOptions('LucroReal').keys.first, '00');
     expect(pisCofinsOptions('Mei').keys, ['49']);
+  });
+
+  test('opening hours survive a round trip, with two shifts and closed days', () {
+    const text = '1=11:00-15:00,18:00-23:00;6=18:00-02:00';
+    final days = parseHours(text);
+    expect(days.first.day, 1);
+    expect(days.where((d) => d.open).map((d) => d.day), [1, 6]);
+    expect(serializeHours(days), text);
+    expect(parseHours(null).every((d) => d.open), isTrue);
+  });
+
+  test('barcodes pasted in any shape', () {
+    expect(parseCodes('789-1000100103, 7896116900029\n7896116900029;'), ['7891000100103', '7896116900029']);
   });
 }

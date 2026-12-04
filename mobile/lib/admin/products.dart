@@ -5,6 +5,7 @@ import '../core/api.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 import 'kit.dart';
+import 'photos.dart';
 import 'product_form.dart';
 
 typedef _Catalog = ({Json menu, List<Json> stock, List<Json> tax, String? regime});
@@ -182,7 +183,25 @@ class ProductsPage extends StatelessWidget {
       icon: const Icon(Icons.add),
       label: const Text('Novo'),
     );
+    List<Widget> actions(BuildContext context, _Catalog data, Future<void> Function() reload) => [
+      IconButton(
+        tooltip: 'Produtos sem foto',
+        icon: const Icon(Icons.image_search),
+        onPressed: () => openPage<void>(context, MissingPhotosPage(panel)).then((_) => reload()),
+      ),
+      IconButton(
+        tooltip: 'Importar por código de barras',
+        icon: const Icon(Icons.qr_code),
+        onPressed: () {
+          final categories = rows(data.menu['categories']);
+          if (categories.isEmpty) return toast(context, 'Crie uma categoria primeiro, em Cardápio.');
+          openPage<void>(context, BarcodeImportPage(panel, categories, regime: data.regime)).then((_) => reload());
+        },
+      ),
+    ];
+
     return DataPage<_Catalog>(
+      actions: actions,
       title: 'Produtos',
       load: _load,
       fab: fab,
