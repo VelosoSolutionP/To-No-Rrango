@@ -101,6 +101,18 @@ internal static class PublicEndpoints
         quotes.MapPost("/decline", async (string token, QuotationService service, CancellationToken ct) =>
             (await service.DeclineAsync(token, ct)).ToHttpResult());
 
+        var accounting = group.MapGroup("/accounting/{token}").RequireRateLimiting("public").AllowAnonymous();
+
+        accounting.MapGet(string.Empty, async (string token, ToNoRango.Application.Fiscal.AccountingService service, CancellationToken ct) =>
+            (await service.PageAsync(token, ct)).ToHttpResult());
+
+        accounting.MapGet("/{year:int}/{month:int}", async (string token, int year, int month, HttpContext http, ToNoRango.Application.Fiscal.AccountingService service, CancellationToken ct) =>
+        {
+            var file = await service.PublicFileAsync(token, year, month, ct);
+            http.Response.Headers.CacheControl = "no-store";
+            return file.IsFailure ? file.ToHttpResult() : Results.File(file.Value.Data, "application/zip", file.Value.FileName);
+        });
+
         group.MapGet("/media/{id:guid}", async (Guid id, HttpContext http, ToNoRango.Application.Media.MediaService media, CancellationToken cancellationToken) =>
         {
             var file = await media.GetAsync(id, cancellationToken);

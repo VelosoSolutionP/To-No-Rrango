@@ -49,7 +49,11 @@ Definido pelo dono: **o fornecedor preenche e anexa um documento**; o sistema co
 - Entrada de estoque pela NF-e continua na tela Estoque.
 - **Fornecedores de BH e Grande BH:** cadastro curado ainda não feito.
 
-### Onda 4: contador e fiscal prontos na assinatura
+### Onda 4: contador e fiscal prontos na assinatura (parte sem dependência externa CONCLUÍDA em 2026-12-04)
+- **FEITO:** Gestão > Contabilidade (nome, e-mail, WhatsApp, sistema usado), lembrete na Visão geral, convite automático ao portal quando a loja tem o módulo fiscal.
+- **FEITO:** fechamento mensal em planilha (vendas, por dia, formas de pagamento, compras e XML de compras) por link próprio, para qualquer regime; envio sozinho no dia escolhido (desligado até a loja marcar).
+- **FEITO:** demonstrativo das guias para conferência dentro do pacote fiscal (Lucro Presumido/Real).
+- **Falta:** configurar o envio de e-mail no servidor; homologar NFC-e com certificado A1; exportação no layout do sistema da contadora; decidir fiscal para Simples/MEI.
 - **No cadastro da loja**, perguntar: nome da contadora, e-mail, WhatsApp e **qual sistema ela usa**. Gera convite automático para o portal `/contador`.
 - **Entrega mensal automática** ao contador: pacote de XMLs, relatório de vendas, SPED quando o regime exigir. Já existe `accountant-package`; falta agendar e mandar sozinho.
 - **Guias:** o sistema calcula e gera o demonstrativo para o contador conferir. A emissão oficial da guia (DAS, DARF) continua com a contadora ou com o sistema dela. Não prometo gerar guia paga sem ela.

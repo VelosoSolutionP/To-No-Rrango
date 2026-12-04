@@ -131,6 +131,8 @@ internal static class ModuleEndpoints
         // Integration hub: every connection of the store and its health, in one read.
         admin.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager).MapGet($"{Establishment}/integrations", async (Guid establishmentId, ToNoRango.Application.Integrations.IntegrationHubService service, CancellationToken ct) =>
             Results.Ok(await service.GetAsync(establishmentId, ct)));
+        // Bookkeeping contact: every store has an accountant, whatever its regime or fiscal modules.
+        MapAccounting(admin.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager));
         MapDelivery(admin.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager).RequireModule(Modules.Pedidos));
         MapCouriers(admin.MapGroup(string.Empty).RequireModule(Modules.Rastreio));
         MapPayments(admin.MapGroup(string.Empty).RequireRoles(UserRole.Owner, UserRole.Manager).RequireModule(Modules.Pagamentos));
@@ -376,6 +378,41 @@ internal static class ModuleEndpoints
             (await (request is null ? service.SettleAsync(entryId, ct) : service.SettleAsync(entryId, request, ct))).ToHttpResult());
         group.MapPost("/financial-entries/{entryId:guid}/cancel", async (Guid entryId, FinanceService service, CancellationToken ct) =>
             (await service.CancelAsync(entryId, ct)).ToHttpResult());
+    }
+
+    private static void MapAccounting(RouteGroupBuilder group)
+    {
+        group.MapGet($"{Establishment}/accounting", async (Guid establishmentId, AccountingService service, CancellationToken ct) =>
+            (await service.GetAsync(establishmentId, ct)).ToHttpResult());
+
+        // Saving the accountant's e-mail also invites them to the portal, when the store has the fiscal module.
+        group.MapPut($"{Establishment}/accounting", async (Guid establishmentId, AccountingRequest request, AccountingService service, AccountantDeskService desk, ITenantContext tenant, IModuleAccess access, HttpContext http, CancellationToken ct) =>
+        {
+            var saved = await service.SaveAsync(establishmentId, request, ct);
+
+            if (saved.IsFailure || saved.Value.Contact?.Email is not { } email
+                || tenant.CurrentTenantId is not { } tenantId
+                || !await access.IsAllowedAsync(tenantId, Modules.Fiscal, ct)
+                || (await desk.GetDeskAsync(establishmentId, ct)).Links.Any(link => link.InvitedEmail == email && link.Status != ToNoRango.Domain.Fiscal.AccountantLinkStatus.Revoked))
+            {
+                return saved.IsFailure ? saved.ToHttpResult() : Results.Ok(new { accounting = saved.Value, invite = (AccountantInviteDto?)null });
+            }
+
+            var invite = await desk.InviteAsync(tenantId, establishmentId, new InviteAccountantRequest(email), http.Actor(), ct);
+            return Results.Ok(new { accounting = saved.Value, invite = invite.IsSuccess ? invite.Value : null });
+        });
+
+        group.MapPost($"{Establishment}/accounting/send", async (Guid establishmentId, AccountingService service, CancellationToken ct) =>
+            (await service.SendAsync(establishmentId, ct)).ToHttpResult());
+
+        group.MapPost($"{Establishment}/accounting/link", async (Guid establishmentId, AccountingService service, CancellationToken ct) =>
+            (await service.RotateLinkAsync(establishmentId, ct)).ToHttpResult());
+
+        group.MapGet($"{Establishment}/accounting/files/{{year:int}}/{{month:int}}", async (Guid establishmentId, int year, int month, AccountingService service, CancellationToken ct) =>
+        {
+            var file = await service.FileAsync(establishmentId, year, month, ct);
+            return file.IsFailure ? file.ToHttpResult() : Results.File(file.Value.Data, "application/zip", file.Value.FileName);
+        });
     }
 
     private static void MapReports(RouteGroupBuilder group)

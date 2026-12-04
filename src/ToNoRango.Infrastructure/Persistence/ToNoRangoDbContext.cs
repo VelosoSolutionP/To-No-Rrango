@@ -120,6 +120,7 @@ public sealed class ToNoRangoDbContext : DbContext
         ApplyTenantFilter<ToNoRango.Domain.Orders.KitchenCameraSettings>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Inventory.Quotation>(modelBuilder);
         ApplyTenantFilter<ToNoRango.Domain.Inventory.QuotationBid>(modelBuilder);
+        ApplyTenantFilter<ToNoRango.Domain.Fiscal.AccountingContact>(modelBuilder);
         ApplyTenantFilter<KnowledgeGap>(modelBuilder);
         ApplyTenantFilter<FiscalNumberGap>(modelBuilder);
         ApplyTenantFilter<FiscalAuditEntry>(modelBuilder);

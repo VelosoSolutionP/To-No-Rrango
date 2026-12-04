@@ -4905,3 +4905,7 @@ button.store-status { background: none; border: 0; color: inherit; font: inherit
 .quote-page h2 { font-size: 20px; }
 .quote-price small { display: block; opacity: .75; }
 .quote-ask { line-height: 1.5; }
+.accounting-months { list-style: none; margin: 0; display: grid; gap: 10px; }
+.accounting-months li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.accounting-months li > span::first-letter { text-transform: uppercase; }
+.accounting-months li > span { display: inline-block; }

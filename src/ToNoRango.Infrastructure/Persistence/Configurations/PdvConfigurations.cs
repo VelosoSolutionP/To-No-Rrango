@@ -319,6 +319,27 @@ public sealed class KitchenCameraSettingsConfiguration : IEntityTypeConfiguratio
     }
 }
 
+public sealed class AccountingContactConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Fiscal.AccountingContact>
+{
+    public void Configure(EntityTypeBuilder<ToNoRango.Domain.Fiscal.AccountingContact> builder)
+    {
+        builder.ToTable("accounting_contacts", "fiscal");
+        builder.HasKey(item => item.Id);
+        builder.Property(item => item.Id).ValueGeneratedNever();
+        builder.Property(item => item.Name).HasMaxLength(120).IsRequired();
+        builder.Property(item => item.Email).HasMaxLength(200);
+        builder.Property(item => item.Phone).HasMaxLength(13);
+        builder.Property(item => item.SoftwareName).HasMaxLength(60);
+        builder.Property(item => item.Token).HasMaxLength(48).IsRequired();
+        builder.Property(item => item.LastPeriod).HasMaxLength(7);
+        builder.Property(item => item.LastSentBy).HasMaxLength(40);
+        builder.Property(item => item.LastError).HasMaxLength(300);
+        builder.HasIndex(item => item.EstablishmentId).IsUnique();
+        builder.HasIndex(item => item.Token).IsUnique();
+        builder.HasIndex(item => item.TenantId);
+    }
+}
+
 public sealed class QuotationConfiguration : IEntityTypeConfiguration<ToNoRango.Domain.Inventory.Quotation>
 {
     public void Configure(EntityTypeBuilder<ToNoRango.Domain.Inventory.Quotation> builder)

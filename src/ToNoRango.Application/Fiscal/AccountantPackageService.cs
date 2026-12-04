@@ -19,7 +19,8 @@ public sealed record AccountantPackageDto(string FileName, string ContentBase64,
 public sealed class AccountantPackageService(
     IRepository<FiscalDocument> documents,
     IRepository<ReceivedNote> received,
-    FiscalService fiscal)
+    FiscalService fiscal,
+    FiscalBooksService? books = null)
 {
     public Task<Result<AccountantPackageDto>> BuildAsync(Guid establishmentId, IReadOnlyCollection<string> modules, AccountantPackageRequest request, CancellationToken cancellationToken) =>
         Guarded.RunAsync<AccountantPackageDto>(async () =>
@@ -94,6 +95,21 @@ public sealed class AccountantPackageService(
                     warnings.AddRange(file.Value.Warnings.Select(warning => $"{kind}: {warning}"));
                 }
 
+                if (books is not null)
+                {
+                    var assessment = await books.GetAssessmentAsync(establishmentId, new FiscalPeriodRequest(request.Year, request.Month), cancellationToken);
+
+                    if (assessment.IsSuccess)
+                    {
+                        await Write(zip, "guias/demonstrativo-para-conferencia.csv", Statement(assessment.Value));
+                        warnings.AddRange(assessment.Value.Warnings.Select(warning => $"Apuração: {warning}"));
+                    }
+                    else
+                    {
+                        warnings.Add($"Demonstrativo das guias não gerado: {assessment.Error.Description}");
+                    }
+                }
+
                 await Write(zip, "resumo.csv", Summary(issued, incoming));
                 await Write(zip, "LEIA-ME.txt",
                     $"Fechamento fiscal {period}\r\n\r\nNotas emitidas: {issued.Count}\r\nNotas recebidas: {incoming.Count}\r\n\r\n" +
@@ -103,6 +119,23 @@ public sealed class AccountantPackageService(
 
             return new AccountantPackageDto($"fechamento-fiscal-{period}.zip", Convert.ToBase64String(buffer.ToArray()), issued.Count, incoming.Count, warnings);
         });
+
+    /// <summary>What the books point to be paid. The accountant checks it and issues the official guides.</summary>
+    public static string Statement(FiscalAssessmentDto assessment)
+    {
+        var csv = new StringBuilder($"Demonstrativo para conferência - {assessment.Month:00}/{assessment.Year} - {assessment.Regime}\r\n")
+            .Append("Não é guia de pagamento. A guia oficial é emitida pelo contador.\r\n")
+            .Append("imposto;descricao;debitos;creditos;saldo;como foi calculado\r\n");
+
+        foreach (var line in assessment.Taxes)
+        {
+            csv.Append(CultureInfo.InvariantCulture, $"{line.Tax};{Clean(line.Label)};{Amount(line.DebitsInCents)};{Amount(line.CreditsInCents)};{Amount(line.BalanceInCents)};{Clean(line.Basis)}\r\n");
+        }
+
+        return csv.ToString();
+    }
+
+    private static string Amount(long cents) => (cents / 100m).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
 
     private static string Summary(IReadOnlyList<FiscalDocument> issued, IReadOnlyList<ReceivedNote> incoming)
     {

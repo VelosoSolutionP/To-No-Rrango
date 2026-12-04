@@ -30,6 +30,8 @@ public sealed class AppUrls(IConfiguration configuration) : IAppUrls
 
     public string QuotationUrl(string token) => $"{_web}/cotacao/{token}";
 
+    public string AccountingUrl(string token) => $"{_web}/contabilidade/{token}";
+
     public string CourierUrl(string token) => $"{_web}/entrega/{token}";
 
     public string AccountantPortalUrl() => $"{_web}/contador";

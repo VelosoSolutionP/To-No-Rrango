@@ -5,6 +5,7 @@ import type { AdminHttp } from "@/lib/admin-api";
 import { formatBRL } from "@/lib/admin-api";
 import type { AdminOrder, Establishment, OrderStatus } from "@/lib/types";
 import { originLabels, originOf } from "../OrdersBoard";
+import { AccountingReminder } from "./Accounting";
 import { QuoteSavings } from "./QuoteSavings";
 import { Reports } from "./Reports";
 
@@ -13,7 +14,8 @@ interface Props {
   establishment: Establishment;
   orders: AdminOrder[];
   modules: string[];
-  onNavigate: (tab: "orders" | "kitchen" | "quotes") => void;
+  onNavigate: (tab: "orders" | "kitchen" | "quotes" | "accounting") => void;
+  canManage?: boolean;
   canBuy?: boolean;
 }
 
@@ -30,7 +32,7 @@ const lanes: Array<{ id: string; title: string; statuses: OrderStatus[] }> = [
 const minutesSince = (iso: string, now: number) => Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
 const elapsed = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`);
 
-export function Overview({ http, establishment, orders, modules, onNavigate, canBuy }: Props) {
+export function Overview({ http, establishment, orders, modules, onNavigate, canBuy, canManage }: Props) {
   /* O tempo das comandas anda sozinho; um minuto é resolução suficiente. */
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -59,6 +61,7 @@ export function Overview({ http, establishment, orders, modules, onNavigate, can
         </div>
       </header>
 
+      {canManage ? <AccountingReminder establishmentId={establishment.id} http={http} onOpen={() => onNavigate("accounting")} /> : null}
       {canBuy ? <QuoteSavings establishmentId={establishment.id} http={http} onOpen={() => onNavigate("quotes")} /> : null}
 
       <article className="card ov-belt">
