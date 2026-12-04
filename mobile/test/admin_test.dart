@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tonorango/admin/danfe.dart';
+import 'package:tonorango/admin/fiscal_office.dart';
 import 'package:tonorango/admin/finance.dart';
 import 'package:tonorango/admin/inventory.dart';
 import 'package:tonorango/admin/kit.dart';
@@ -57,5 +61,53 @@ void main() {
 
   test('barcodes pasted in any shape', () {
     expect(parseCodes('789-1000100103, 7896116900029\n7896116900029;'), ['7891000100103', '7896116900029']);
+  });
+
+  test('the printable note and the ticket become PDF files', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    String note(String model) =>
+        '<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe${'3' * 44}"><ide><mod>$model</mod><nNF>7</nNF><serie>1</serie><tpAmb>2</tpAmb></ide>'
+        '<emit><xNome>Loja — Teste</xNome><CNPJ>11222333000181</CNPJ></emit><det><prod><cProd>1</cProd><xProd>Açaí 500ml</xProd><qCom>2</qCom><vUnCom>18</vUnCom><vProd>36</vProd></prod></det>'
+        '<total><ICMSTot><vNF>36</vNF></ICMSTot></total></infNFe><infNFeSupl><qrCode>https://exemplo/qr</qrCode></infNFeSupl></NFe></nfeProc>\n<!-- evento --><x>';
+    for (final model in ['55', '65']) {
+      final bytes = await danfePdf(note(model), cancelled: true);
+      expect(ascii.decode(bytes.sublist(0, 4)), '%PDF');
+    }
+    final ticket = await ticketPdf(
+      {
+        'code': 'ABC123456789',
+        'customerName': 'Ana',
+        'customerPhone': '31999990000',
+        'totalInCents': 1800,
+        'paymentStatus': 'Pending',
+        'items': [
+          {'quantity': 1, 'name': 'Açaí', 'totalInCents': 1800, 'options': []},
+        ],
+      },
+      'Loja',
+      'Dinheiro',
+      'Balcão',
+    );
+    expect(ascii.decode(ticket.sublist(0, 4)), '%PDF');
+  });
+
+  test('spreadsheets quote what would break a column', () {
+    expect(
+      csv([
+        ['a;b', 1],
+      ]),
+      '﻿"a;b";1',
+    );
+  });
+
+  test('photo file names find their product', () {
+    final items = [
+      {'name': 'Pizza Margherita'},
+      {'name': 'Pizza Margherita Grande'},
+      {'name': 'Açaí 500ml'},
+    ];
+    expect(matchProduct('pizza-margherita-grande.jpg', items)?['name'], 'Pizza Margherita Grande');
+    expect(matchProduct('acai 500ml.png', items)?['name'], 'Açaí 500ml');
+    expect(matchProduct('IMG_0001.jpg', items), isNull);
   });
 }

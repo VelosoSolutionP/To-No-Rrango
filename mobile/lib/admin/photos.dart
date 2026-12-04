@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api.dart';
@@ -307,6 +308,14 @@ class MissingPhotosPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DataPage<List<Json>>(
     title: 'Produtos sem foto',
+    fab: (context, data, reload) => FloatingActionButton.extended(
+      onPressed: () async {
+        await sendPhotosByName(context, panel);
+        await reload();
+      },
+      icon: const Icon(Icons.collections_outlined),
+      label: const Text('Minhas fotos'),
+    ),
     load: () async => [
       for (final c in rows((await panel.menu())['categories']))
         for (final i in rows(c['items']))
@@ -315,6 +324,7 @@ class MissingPhotosPage extends StatelessWidget {
     builder: (context, data, reload) => Records(
       items: data,
       empty: 'Todos os produtos já têm foto.',
+      header: const [Text('"Minhas fotos" liga várias fotos de uma vez: dê a cada arquivo o nome do produto.')],
       onRefresh: reload,
       search: (i) => '${i['name']}',
       tile: (i) => ListTile(
@@ -329,4 +339,52 @@ class MissingPhotosPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// "Pizza Margherita Grande.jpg" and "pizza-margherita-grande.png" both become "pizza margherita grande".
+String photoName(String value) => plain(value.replaceAll(RegExp(r'\.[A-Za-z0-9]{2,5}$'), '')).replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
+
+/// Exact name first; then the longest product name the file name starts with, or that starts with it.
+Json? matchProduct(String fileName, List<Json> items) {
+  final name = photoName(fileName);
+  final exact = items.where((i) => photoName('${i['name']}') == name).firstOrNull;
+  if (exact != null) return exact;
+  final close = items.where((i) {
+    final key = photoName('${i['name']}');
+    return key.length >= 3 && (name.startsWith(key) || key.startsWith(name));
+  }).toList()..sort((a, b) => '${b['name']}'.length.compareTo('${a['name']}'.length));
+  return close.firstOrNull;
+}
+
+/// Many of the store's own pictures at once, each file named like its product.
+Future<void> sendPhotosByName(BuildContext context, Panel panel) async {
+  final files = await openFiles(
+    acceptedTypeGroups: const [
+      XTypeGroup(label: 'Fotos', extensions: ['jpg', 'jpeg', 'png', 'webp'], mimeTypes: ['image/jpeg', 'image/png', 'image/webp']),
+    ],
+  );
+  if (files.isEmpty || !context.mounted) return;
+  await attempt(context, () async {
+    final items = [for (final c in rows((await panel.menu())['categories'])) ...rows(c['items'])];
+    final pairs = [for (final f in files) (file: f, item: matchProduct(f.name, items))];
+    final found = pairs.where((p) => p.item != null).toList();
+    if (!context.mounted) return;
+    final go = await confirm(
+      context,
+      '${found.length} de ${files.length} foto(s) com produto',
+      message: pairs.map((p) => '${p.file.name} → ${p.item?['name'] ?? 'sem produto'}').take(30).join('\n'),
+      yes: 'Aplicar',
+    );
+    if (!go || !context.mounted) return;
+    var failed = 0;
+    for (final pair in found) {
+      try {
+        final uploaded = await panel.api.upload('${panel.base}/media', await pair.file.readAsBytes()) as Json;
+        await panel.api.patch('/api/admin/items/${pair.item!['id']}/image', {'imageUrl': uploaded['url']});
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (context.mounted) toast(context, failed == 0 ? '${found.length} foto(s) aplicadas.' : '$failed foto(s) não foram enviadas.');
+  });
 }

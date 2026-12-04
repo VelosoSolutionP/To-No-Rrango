@@ -158,7 +158,10 @@ class _Line {
 
 /// Goods coming in: typed by hand or read from the supplier's NF-e XML.
 class PurchasePage extends StatefulWidget {
-  const PurchasePage(this.panel, this.items, {super.key});
+  const PurchasePage(this.panel, this.items, {super.key, this.xml});
+
+  /// A note already downloaded, to open filled in.
+  final String? xml;
 
   final Panel panel;
   final List<Json> items;
@@ -188,6 +191,8 @@ class _PurchasePageState extends State<PurchasePage> {
           if (mounted) setState(() => _suppliers = list);
         })
         .catchError((Object _) {});
+    final xml = widget.xml;
+    if (xml != null) WidgetsBinding.instance.addPostFrameCallback((_) => attempt(context, () => _read(xml)));
   }
 
   Future<void> _import() async {
@@ -197,28 +202,29 @@ class _PurchasePageState extends State<PurchasePage> {
       ],
     );
     if (file == null || !mounted) return;
-    await attempt(context, () async {
-      final xml = utf8.decode(await file.readAsBytes());
-      final preview = await widget.panel.api.post('${widget.panel.base}/nfe/preview', {'xml': xml}) as Json;
-      if (!mounted) return;
-      setState(() {
-        _xml = xml;
-        _preview = preview;
-        _supplierId = preview['supplierId'] as String?;
-        _invoice = '${preview['number']}';
-        _issuedOn = '${preview['issuedOn']}'.substring(0, 10);
-        _lines = [
-          for (final item in rows(preview['items']))
-            _Line(
-              stockItemId: item['suggestedStockItemId'] as String?,
-              description: '${item['description']}',
-              quantity: qty(item['quantity'] as num),
-              cost: (item['unitPrice'] as num).toStringAsFixed(2).replaceAll('.', ','),
-              invoiceUnit: item['unit'] as String?,
-            ),
-        ];
-        _version++;
-      });
+    await attempt(context, () async => _read(utf8.decode(await file.readAsBytes())));
+  }
+
+  Future<void> _read(String xml) async {
+    final preview = await widget.panel.api.post('${widget.panel.base}/nfe/preview', {'xml': xml}) as Json;
+    if (!mounted) return;
+    setState(() {
+      _xml = xml;
+      _preview = preview;
+      _supplierId = preview['supplierId'] as String?;
+      _invoice = '${preview['number']}';
+      _issuedOn = '${preview['issuedOn']}'.substring(0, 10);
+      _lines = [
+        for (final item in rows(preview['items']))
+          _Line(
+            stockItemId: item['suggestedStockItemId'] as String?,
+            description: '${item['description']}',
+            quantity: qty(item['quantity'] as num),
+            cost: (item['unitPrice'] as num).toStringAsFixed(2).replaceAll('.', ','),
+            invoiceUnit: item['unit'] as String?,
+          ),
+      ];
+      _version++;
     });
   }
 
@@ -256,7 +262,7 @@ class _PurchasePageState extends State<PurchasePage> {
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    if (saved) Navigator.pop(context);
+    if (saved) Navigator.pop(context, true);
   }
 
   Widget _date(String label, String value, ValueChanged<String> set) => InkWell(

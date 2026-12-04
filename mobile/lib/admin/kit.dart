@@ -11,7 +11,10 @@ import '../core/widgets.dart';
 
 /// Who is working and on which store.
 class Panel {
-  const Panel({required this.api, required this.store, required this.role, required this.modules});
+  const Panel({required this.api, required this.store, required this.role, required this.modules, this.radar = false});
+
+  /// The offer radar belongs to the platform; only its people see it.
+  final bool radar;
 
   final Api api;
   final Json store;

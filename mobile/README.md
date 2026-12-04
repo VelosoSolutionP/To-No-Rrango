@@ -3,9 +3,11 @@
 Um app só, duas entradas, usando a mesma API do site.
 
 - **Cliente:** abre a loja pelo link, monta a sacola, paga (Pix, dinheiro, cartão), acompanha o pedido, pede de novo e avalia.
-- **Loja:** entra com o e-mail e a senha do painel, aceita e avança pedidos, manda foto do pedido pronto e usa a tela de cozinha.
-
-O restante do painel abre no navegador.
+- **Loja:** entra com o e-mail e a senha do painel e tem o sistema inteiro em telas nativas:
+  - Operação: visão geral e relatórios, checkout e caixa, mesas, pedidos (comanda em PDF, entregador, estorno, linha do tempo), cozinha, distribuição e câmera da cozinha.
+  - Cadastros: produtos (fotos, importação por código de barras), cardápio, clientes, cupons e fidelidade, fornecedores.
+  - Gestão: cotação, estoque, financeiro, fiscal (NFC-e, NF-e, NFS-e, notas recebidas, DANFE em PDF, apuração, SINTEGRA/SPED, contador, API), contabilidade, avaliações.
+  - WhatsApp, ZEST IA, radar de ofertas (só plataforma), compras, integrações e configurações.
 
 ## Rodar
 
@@ -35,6 +37,7 @@ flutter build appbundle --release             # para a Google Play
 
 ## Ainda não tem
 
+- Teste num aparelho Android de verdade (as telas foram testadas na versão web do app).
 - Notificação no celular com o app fechado (precisa de projeto no Firebase).
 - Uso do saldo de cashback na sacola.
 - Mapa do entregador dentro do app (abre a página do pedido).

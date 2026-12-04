@@ -8,15 +8,16 @@ import '../core/widgets.dart';
 import 'kit.dart';
 
 /// Hands a file from the server to whatever app the person chooses (WhatsApp, e-mail, Drive).
-Future<void> shareFile(BuildContext context, Panel panel, String path, String name, String mime) => attempt(context, () async {
-  final bytes = await panel.api.file(path);
-  await SharePlus.instance.share(
-    ShareParams(
-      files: [XFile.fromData(bytes, mimeType: mime)],
-      fileNameOverrides: [name],
-    ),
-  );
-});
+Future<void> shareFile(BuildContext context, Panel panel, String path, String name, String mime) =>
+    attempt(context, () async => shareBytes(await panel.api.file(path), name, mime));
+
+/// The same, for a file already in memory.
+Future<void> shareBytes(Uint8List bytes, String name, String mime) => SharePlus.instance.share(
+  ShareParams(
+    files: [XFile.fromData(bytes, mimeType: mime)],
+    fileNameOverrides: [name],
+  ),
+);
 
 Future<void> openLink(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 

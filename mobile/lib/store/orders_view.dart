@@ -2,14 +2,17 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../admin/danfe.dart';
+import '../admin/kit.dart';
+import '../admin/share.dart';
 import '../core/api.dart';
 import '../core/format.dart';
 import '../core/widgets.dart';
 
 class OrdersView extends StatefulWidget {
-  const OrdersView({super.key, required this.api, required this.orders, required this.reload});
+  const OrdersView({super.key, required this.panel, required this.orders, required this.reload});
 
-  final Api api;
+  final Panel panel;
   final List<Json> orders;
   final Future<void> Function() reload;
 
@@ -28,6 +31,8 @@ class _OrdersViewState extends State<OrdersView> {
   String _filter = 'Novos';
   String? _busy;
 
+  Api get _api => widget.panel.api;
+
   Future<void> _act(String id, Future<dynamic> Function() action) async {
     setState(() => _busy = id);
     try {
@@ -41,7 +46,7 @@ class _OrdersViewState extends State<OrdersView> {
   }
 
   Future<void> _status(Json order, String status, [String? reason]) =>
-      _act(order['id'] as String, () => widget.api.patch('/api/admin/orders/${order['id']}/status', {'status': status, 'reason': reason, 'changedBy': null}));
+      _act(order['id'] as String, () => _api.patch('/api/admin/orders/${order['id']}/status', {'status': status, 'reason': reason, 'changedBy': null}));
 
   Future<void> _cancel(Json order) async {
     final reason = await askText(context, title: 'Cancelar o pedido?', label: 'Motivo', confirm: 'Cancelar pedido');
@@ -51,9 +56,66 @@ class _OrdersViewState extends State<OrdersView> {
   Future<void> _photo(Json order) async {
     final photo = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1280, imageQuality: 80);
     if (photo == null) return;
-    await _act(order['id'] as String, () async => widget.api.upload('/api/admin/orders/${order['id']}/ready-photo', await photo.readAsBytes()));
+    await _act(order['id'] as String, () async => _api.upload('/api/admin/orders/${order['id']}/ready-photo', await photo.readAsBytes()));
     if (mounted) toast(context, 'Foto enviada.');
   }
+
+  Future<void> _refund(Json order) async {
+    if (!await confirm(context, 'Estornar o pagamento online?', message: 'O valor volta para o cliente pelo Mercado Pago.', yes: 'Estornar')) return;
+    await _act(order['id'] as String, () => _api.post('/api/admin/orders/${order['id']}/refund'));
+  }
+
+  Future<void> _ticket(Json order) => attempt(context, () async {
+    final bytes = await ticketPdf(
+      order,
+      '${widget.panel.store['name']}',
+      paymentLabels[order['paymentMethod']] ?? '',
+      '${fulfillmentLabels[order['fulfillmentType']]} ${order['tableLabel'] ?? ''}',
+    );
+    await shareBytes(bytes, 'comanda-${order['code']}.pdf', 'application/pdf');
+  });
+
+  Future<void> _courier(Json order) async {
+    var couriers = <Json>[];
+    if (!await attempt(
+          context,
+          () async => couriers = (await widget.panel.list('${widget.panel.base}/couriers')).where((c) => c['isActive'] == true).toList(),
+        ) ||
+        !mounted) {
+      return;
+    }
+    if (couriers.isEmpty) return toast(context, 'Cadastre entregadores em Distribuição.');
+    await chooseAction(context, 'Quem leva?', [
+      for (final c in couriers)
+        (
+          Icons.delivery_dining,
+          '${c['name']}',
+          () => _act(order['id'] as String, () async {
+            final result = await _api.post('/api/admin/orders/${order['id']}/courier', {'courierId': c['id']}) as Json;
+            if (result['sentToCourier'] == true) {
+              if (mounted) toast(context, 'Enviado para ${c['name']} pelo WhatsApp da loja.');
+            } else {
+              await openWhatsApp('${c['phone']}', 'Entrega do pedido ${order['code']}. Abra para iniciar: $apiUrl/entrega/${result['token']}');
+            }
+          }),
+        ),
+    ]);
+  }
+
+  void _history(Json order) => showDialog<void>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Linha do tempo'),
+      children: [
+        for (final entry in rows(order['statusHistory']))
+          ListTile(
+            dense: true,
+            title: Text('${statusLabels[entry['toStatus']]} · ${hourMinute(entry['changedAt'] as String?)}'),
+            subtitle: Text([entry['changedBy'], entry['reason']].nonNulls.join(' · ')),
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -146,10 +208,16 @@ class _OrdersViewState extends State<OrdersView> {
                 TextButton.icon(onPressed: busy ? null : () => _photo(order), icon: const Icon(Icons.photo_camera), label: const Text('Foto do pedido')),
               if (order['paymentStatus'] == 'Pending' && status != 'Cancelled')
                 TextButton.icon(
-                  onPressed: busy ? null : () => _act(order['id'] as String, () => widget.api.post('/api/admin/orders/${order['id']}/paid')),
+                  onPressed: busy ? null : () => _act(order['id'] as String, () => _api.post('/api/admin/orders/${order['id']}/paid')),
                   icon: const Icon(Icons.payments_outlined),
                   label: const Text('Recebi o pagamento'),
                 ),
+              TextButton.icon(onPressed: () => _ticket(order), icon: const Icon(Icons.print_outlined), label: const Text('Comanda')),
+              TextButton.icon(onPressed: () => _history(order), icon: const Icon(Icons.history), label: const Text('Histórico')),
+              if (widget.panel.has('rastreio') && order['fulfillmentType'] == 'Delivery' && status != 'Delivered' && status != 'Cancelled')
+                TextButton.icon(onPressed: busy ? null : () => _courier(order), icon: const Icon(Icons.delivery_dining), label: const Text('Entregador')),
+              if (widget.panel.canManage && widget.panel.has('pagamentos') && order['paymentStatus'] == 'Paid' && order['paymentMethod'] == 'Online')
+                TextButton.icon(onPressed: busy ? null : () => _refund(order), icon: const Icon(Icons.undo), label: const Text('Estornar')),
               if (canCancel(status))
                 TextButton.icon(onPressed: busy ? null : () => _cancel(order), icon: const Icon(Icons.cancel_outlined), label: const Text('Cancelar')),
             ],

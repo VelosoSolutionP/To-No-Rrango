@@ -30,7 +30,7 @@ Criado em 2026-12-02. Rascunho para o dono revisar. Itens marcados **[assumido]*
 - **Fidelidade com cashback**: **FEITO**. Desligado até a loja ligar; 3% padrão; uso no cardápio exige código no WhatsApp.
 - **Linha do tempo do pedido** para o cliente: recebido, pago, em preparo, pronto (com foto), saiu, entregue. Usa o `OrderStatusHistory` que já existe.
 - ~~PWA~~ descartado pelo dono: o app será em Flutter, consumindo a mesma API.
-  - **App Flutter, primeira versão em 2026-12-04** (pasta `mobile/`): cliente e equipe da loja. Falta notificação, cashback na sacola e publicação na Google Play.
+  - **App Flutter** (pasta `mobile/`): cliente e, desde 2026-12-04, o sistema inteiro da loja em telas nativas. Falta testar em aparelho, notificação, cashback na sacola e publicação na Google Play.
 - **Estimativa de tempo** pelo histórico real da loja: **FEITO**.
 
 ### Onda 2: cozinha em tempo real (CONCLUÍDA em 2026-12-03: atualiza em 3 s, tela cheia que não apaga, som, pedido novo pisca, atraso ajustável, tempo por etapa, filtro cozinha/chapa/bar, pedidos esquecidos fora da tela)

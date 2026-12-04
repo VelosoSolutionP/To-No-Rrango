@@ -4,6 +4,7 @@ import 'accounting.dart';
 import 'camera_page.dart';
 import 'delivery.dart';
 import 'finance.dart';
+import 'fiscal.dart';
 import 'inventory.dart';
 import 'kit.dart';
 import 'overview.dart';
@@ -11,13 +12,16 @@ import 'parties.dart';
 import 'pos.dart';
 import 'products.dart';
 import 'quotations.dart';
+import 'radar.dart';
 import 'sales.dart';
 import 'settings.dart';
 import 'shopping.dart';
 import 'zest.dart';
 
 class Module {
-  const Module(this.group, this.label, this.icon, this.page, {this.roles = management, this.needs = const []});
+  const Module(this.group, this.label, this.icon, this.page, {this.roles = management, this.needs = const [], this.platform = false});
+
+  final bool platform;
 
   final String group;
   final String label;
@@ -28,7 +32,7 @@ class Module {
   /// Any of these contracted modules opens the screen; empty means always.
   final List<String> needs;
 
-  bool visible(Panel panel) => roles.contains(panel.role) && (needs.isEmpty || needs.any(panel.has));
+  bool visible(Panel panel) => (!platform || panel.radar) && roles.contains(panel.role) && (needs.isEmpty || needs.any(panel.has));
 }
 
 const management = ['Owner', 'Manager'];
@@ -49,10 +53,12 @@ final modules = <Module>[
   Module('Gestão', 'Cotação', Icons.request_quote_outlined, QuotationsPage.new, needs: ['estoque']),
   Module('Gestão', 'Estoque', Icons.inventory_2_outlined, InventoryPage.new, needs: ['estoque']),
   Module('Gestão', 'Financeiro', Icons.account_balance_wallet_outlined, FinancePage.new, needs: ['financeiro']),
+  Module('Gestão', 'Fiscal', Icons.receipt_long, FiscalPage.new, needs: ['fiscal', 'fiscal_nfce']),
   Module('Gestão', 'Contabilidade', Icons.calculate_outlined, AccountingPage.new),
   Module('Gestão', 'Avaliações', Icons.star_outline, RatingsPage.new, needs: ['pedidos']),
   Module('Inteligência', 'WhatsApp', Icons.chat_outlined, WhatsAppPage.new, roles: front, needs: ['whatsapp', 'ia']),
   Module('Inteligência', 'ZEST IA', Icons.smart_toy_outlined, ZestPage.new, needs: ['ia']),
+  Module('Radar', 'Ofertas', Icons.campaign_outlined, RadarPage.new, platform: true),
   Module('Radar', 'Compras', Icons.shopping_cart_outlined, ShoppingPage.new),
   Module('Ajustes', 'Integrações', Icons.power_outlined, IntegrationsPage.new),
   Module('Ajustes', 'Configurações', Icons.settings_outlined, SettingsPage.new),
@@ -60,10 +66,9 @@ final modules = <Module>[
 
 /// Every screen of the system, grouped, with big buttons.
 class ModuleGrid extends StatelessWidget {
-  const ModuleGrid({super.key, required this.panel, required this.openWeb});
+  const ModuleGrid({super.key, required this.panel});
 
   final Panel panel;
-  final VoidCallback openWeb;
 
   @override
   Widget build(BuildContext context) {
@@ -98,8 +103,6 @@ class ModuleGrid extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: 16),
-        OutlinedButton.icon(onPressed: openWeb, icon: const Icon(Icons.open_in_browser), label: const Text('Módulos ainda só na web')),
       ],
     );
   }
