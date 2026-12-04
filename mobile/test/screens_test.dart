@@ -46,7 +46,12 @@ void main() {
     tester.view.physicalSize = const Size(400, 850);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: appTheme(), home: SalePage(panel: _panel(), menu: _menu, mode: SaleMode.counter)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(),
+        home: SalePage(panel: _panel(), menu: _menu, mode: SaleMode.counter),
+      ),
+    );
     await tester.tap(find.text('X Salada'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Ver pedido'));

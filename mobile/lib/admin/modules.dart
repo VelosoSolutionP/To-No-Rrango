@@ -1,10 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'accounting.dart';
 import 'finance.dart';
 import 'inventory.dart';
 import 'kit.dart';
+import 'overview.dart';
+import 'parties.dart';
 import 'pos.dart';
 import 'products.dart';
+import 'quotations.dart';
+import 'sales.dart';
+import 'shopping.dart';
 
 class Module {
   const Module(this.group, this.label, this.icon, this.page, {this.roles = management, this.needs = const []});
@@ -25,12 +31,21 @@ const management = ['Owner', 'Manager'];
 const front = ['Owner', 'Manager', 'Attendant'];
 
 final modules = <Module>[
+  Module('Operação', 'Visão geral', Icons.dashboard_outlined, OverviewPage.new, roles: front),
   Module('Operação', 'Checkout', Icons.point_of_sale, CheckoutPage.new, roles: front, needs: ['pedidos']),
   Module('Operação', 'Mesas', Icons.table_restaurant, TablesPage.new, roles: front, needs: ['pedidos']),
   Module('Cadastros', 'Produtos', Icons.fastfood_outlined, ProductsPage.new, needs: ['cardapio']),
   Module('Cadastros', 'Cardápio', Icons.menu_book, MenuAdminPage.new, needs: ['cardapio']),
+  Module('Cadastros', 'Clientes', Icons.people_outline, CustomersPage.new, roles: front, needs: ['clientes']),
+  Module('Cadastros', 'Cupons', Icons.local_offer_outlined, CouponsPage.new, needs: ['pedidos']),
+  Module('Cadastros', 'Fornecedores', Icons.store_outlined, SuppliersPage.new, needs: ['estoque']),
+  Module('Gestão', 'Cotação', Icons.request_quote_outlined, QuotationsPage.new, needs: ['estoque']),
   Module('Gestão', 'Estoque', Icons.inventory_2_outlined, InventoryPage.new, needs: ['estoque']),
   Module('Gestão', 'Financeiro', Icons.account_balance_wallet_outlined, FinancePage.new, needs: ['financeiro']),
+  Module('Gestão', 'Contabilidade', Icons.calculate_outlined, AccountingPage.new),
+  Module('Gestão', 'Avaliações', Icons.star_outline, RatingsPage.new, needs: ['pedidos']),
+  Module('Radar', 'Compras', Icons.shopping_cart_outlined, ShoppingPage.new),
+  Module('Ajustes', 'Integrações', Icons.power_outlined, IntegrationsPage.new),
 ];
 
 /// Every screen of the system, grouped, with big buttons.

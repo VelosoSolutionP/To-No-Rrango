@@ -51,6 +51,18 @@ class Api {
     return http.Response.fromStream(await _client.send(request));
   });
 
+  /// A file the server only gives to who is signed in.
+  Future<Uint8List> file(String path) async {
+    final http.Response response;
+    try {
+      response = await _client.get(_uri(path), headers: _headers).timeout(const Duration(seconds: 60));
+    } catch (_) {
+      throw ApiException('Sem conexão. Confira a internet e tente de novo.');
+    }
+    if (response.statusCode != 200) throw ApiException('Não foi possível baixar o arquivo.', response.statusCode);
+    return response.bodyBytes;
+  }
+
   /// Raw bytes, or null when the server has nothing to show (204).
   Future<Uint8List?> bytes(String path) async {
     final response = await _client.get(_uri(path)).timeout(const Duration(seconds: 15));
